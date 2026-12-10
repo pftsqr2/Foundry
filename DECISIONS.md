@@ -73,3 +73,17 @@ Judgment calls made while building the prototype. Each one is easy to change lat
 - **Challenge distractors** now come from the generator's predicted mistakes first, so a wrong pick in a duel can usually say *why* it was wrong.
 - **Bluewhale theme:** the brand's blue scale replaces Tailwind's (blue-700 `#10528c` passes AA both ways), with a mist-blue background, a wave under the header, Nunito from Google Fonts, and an original whale mascot drawn in SVG (`src/components/Whale.tsx`). The whale appears in only a few places: the logo, the dashboard greeting, Set complete, level-up toasts, and the empty Bug Bank. The brand name lives in `src/config/brand.ts` because trademark clearance is still open.
 - **Falling Blocks, round 3:** answers are now **typed** (MathLive input with the keypad), not picked, and checked with the same answer checker as practice ("almost" counts as a miss in the game). Each round is 3 Easy (basic), 4 Medium (standard) and 3 Hard (advanced) blocks, whatever the student's stage. The fall is redrawn every animation frame and the speed changed to 18, 16 and 14 s, then down to an 8 s floor. The earlier 30 s start barely moved and looked frozen. The play area shrinks when the keypad opens, so the block, the answer box and Submit all stay visible: checked at 1024×768 and 820×1180. Missed blocks are listed at the end with a step-by-step Why?. No-timer mode still starts on when the device asks for reduced motion, with a note saying how to turn it off.
+
+## Round 4: Overall difficulty one step lower
+
+- **Why:** many of Jay's students stopped learning math in elementary school, so the easiest items have to be truly easy.
+- **How:** `DIFFICULTY_SHIFT = 1` in `src/config/learning.ts`. The registry serves every tier one step easier:
+  - **basic** is a new *foundation* item (`src/engine/generators/foundation.ts`). These are elementary-level, one operation, with small numbers: times tables up to 5×9, 0.3×2, simplifying by 2, same-denominator fractions, 3 − 7 on a number line, x + 3x, 2(x + 4), factoring out 2, x + 5 = 9, 2x + 3 = 7, "a number plus 4".
+  - **standard** serves the original basic, and **advanced** serves the original standard.
+  - Conceptual and explain items are unchanged.
+
+  Questions keep the tier label they were asked for, so XP, mastery thresholds and stage rules did not change. Set the value to 0 to restore the original difficulty.
+- **Stretch for strong students:** Mastered and Locked sets still draw their advanced items from the **original** advanced tier, so the hardest problems are still there for those who reach them.
+- **Applies everywhere questions are generated:** practice, the diagnostic, 30-day mastery checks, Falling Blocks (3 foundation, 4 original-basic, 3 original-standard), duels, Spot the Mistake and Match.
+- **Diagnostic placement** now places students on the easier scale. A student placed at Proficient has shown original-basic and original-standard work.
+- **Tone:** foundation prompts use plain, adult wording, and "Why it matters" still links each skill to high-school algebra and real life, so easier does not feel childish.

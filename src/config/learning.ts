@@ -54,6 +54,13 @@ export const RETENTION = {
 
 export const PRACTICE_SESSION_LENGTH = 5
 
+/**
+ * Serve every tier one step easier (Jay: many students lost math in elementary
+ * school). 1 = shifted (foundation items as "basic"); 0 = the original tiers.
+ * Mastered and Locked sets still include the original advanced items as stretch work.
+ */
+export const DIFFICULTY_SHIFT: 0 | 1 = 1
+
 /** Student-chosen session sizes. Minutes are estimates shown to the student, not timers. */
 export const SESSION_OPTIONS = [
   { id: 'warmup', label: 'Quick Warm-up', minutes: 3, count: 3 },

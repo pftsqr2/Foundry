@@ -37,7 +37,7 @@ export function buildSession(skillId: string, stage: MasteryStage, option: Sessi
   const base = tiersForStage(stage)
   const tiers = Array.from({ length: count }, (_, i) => base[i % base.length])
   const seed = randomSeed()
-  const qs = generateSet(skillId, tiers, seed)
+  const qs = generateSet(skillId, tiers, seed, { originalAdvanced: stage === 'mastered' || stage === 'locked' })
   const needsExplain = option !== 'warmup' && (stage === 'proficient' || stage === 'mastered' || stage === 'locked')
   if (needsExplain && !qs.some((q) => q.itemKind === 'explain')) {
     const ex = explainQuestion(skillId, createRng(seed + 1))
