@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import { RoleBar } from './components/RoleBar'
+import { Loading } from './components/ui'
+import type { Role } from './domain/types'
+import { RetentionPage } from './features/student/RetentionPage'
+import { SkillPage } from './features/student/SkillPage'
+import { StudentDashboard } from './features/student/StudentDashboard'
+import { ensureSeeded } from './services/demo'
+import { useSession } from './state/session'
+
+const NAV: Record<Role, { to: string; label: string }[]> = {
+  student: [{ to: '/student', label: 'Dashboard' }],
+  teacher: [{ to: '/teacher', label: 'My classes' }],
+  admin: [{ to: '/admin', label: 'School' }],
+  parent: [{ to: '/parent', label: 'My children' }],
+}
+
+function Shell() {
+  const role = useSession((s) => s.role)
+  return (
+    <div className="min-h-screen">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">
+        Skip to content
+      </a>
+      <RoleBar />
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
+          <span className="text-xl font-extrabold text-blue-800">
+            <span aria-hidden="true">∑ </span>MathFoundry
+          </span>
+          <nav aria-label="Main" className="flex flex-wrap gap-1">
+            {NAV[role].map((n) => (
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end
+                className={({ isActive }) => `tap inline-flex items-center rounded-lg px-3 font-semibold ${isActive ? 'bg-blue-100 text-blue-900' : 'text-slate-700 hover:bg-slate-100'}`}
+              >
+                {n.label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
+
+function Home() {
+  const role = useSession((s) => s.role)
+  return <Navigate to={`/${role}`} replace />
+}
+
+function Placeholder({ name }: { name: string }) {
+  return <p className="text-lg">{name} view is coming in the next phase.</p>
+}
+
+export default function App() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    Promise.all([ensureSeeded(), useSession.persist.rehydrate()]).then(() => setReady(true))
+  }, [])
+  if (!ready) return <Loading />
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route index element={<Home />} />
+          <Route path="student" element={<StudentDashboard />} />
+          <Route path="student/skill/:skillId" element={<SkillPage />} />
+          <Route path="student/assignment/:skillId" element={<SkillPage context="assignment" />} />
+          <Route path="student/retention/:skillId" element={<RetentionPage />} />
+          <Route path="teacher/*" element={<Placeholder name="Teacher" />} />
+          <Route path="admin/*" element={<Placeholder name="Admin" />} />
+          <Route path="parent/*" element={<Placeholder name="Parent" />} />
+          <Route path="*" element={<Home />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
+}

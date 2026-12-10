@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+html { font-size: 17px; }
+body { background: #f8fafc; color: #0f172a; -webkit-font-smoothing: antialiased; }
+
+/* Visible focus for keyboard users (WCAG 2.4.7) */
+:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; border-radius: 6px; }
+
+.tap { min-height: 44px; min-width: 44px; }
+
+math-field { font-size: 1.5rem; min-height: 52px; width: 100%; border: 2px solid #64748b; border-radius: 10px; padding: 6px 10px; background: white; display: block; }
+math-field:focus-within { border-color: #1d4ed8; }
+
+@keyframes pop { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
+.animate-pop { animation: pop .5s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop { animation: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
