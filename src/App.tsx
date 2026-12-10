@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
 import { RoleBar } from './components/RoleBar'
 import { Loading } from './components/ui'
 import type { Role } from './domain/types'
 import { AdminAnalytics, AdminImport, AdminPeople, AdminSettings } from './features/admin/AdminPages'
 import { ChallengesPage, ProfilePage, RankingsPage } from './features/challenges/Social'
+import { BrandMark } from './components/Whale'
 import { GameRoute, GamesHub } from './features/games/Games'
+import { BugBankPage } from './features/student/BugBank'
+import { ExplanationsPage } from './features/teacher/Explanations'
 import { ParentHome } from './features/parent/ParentHome'
 import { DiagnosticPage } from './features/student/DiagnosticPage'
 import { RosterUploadPage, SectionPage, TeacherHome, TeacherStudentPage } from './features/teacher/TeacherPages'
@@ -18,6 +21,7 @@ import { useSession } from './state/session'
 const NAV: Record<Role, { to: string; label: string }[]> = {
   student: [
     { to: '/student', label: 'Dashboard' },
+    { to: '/student/bugs', label: 'Bug Bank' },
     { to: '/student/games', label: 'Games' },
     { to: '/student/rankings', label: 'Rankings' },
     { to: '/student/challenges', label: 'Challenges' },
@@ -26,6 +30,7 @@ const NAV: Record<Role, { to: string; label: string }[]> = {
   ],
   teacher: [
     { to: '/teacher', label: 'My classes' },
+    { to: '/teacher/explanations', label: 'Explanations' },
     { to: '/teacher/roster', label: 'Upload roster' },
   ],
   admin: [
@@ -45,11 +50,9 @@ function Shell() {
         Skip to content
       </a>
       <RoleBar />
-      <header className="border-b border-slate-200 bg-white">
+      <header className="bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
-          <span className="text-xl font-extrabold text-blue-800">
-            <span aria-hidden="true">∑ </span>MathFoundry
-          </span>
+          <BrandMark />
           <nav aria-label="Main" className="flex flex-wrap gap-1">
             {NAV[role].map((n) => (
               <NavLink
@@ -64,6 +67,7 @@ function Shell() {
           </nav>
         </div>
       </header>
+      <div className="wave" aria-hidden="true" />
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
         <Outlet />
       </main>
@@ -76,6 +80,9 @@ function Home() {
   return <Navigate to={`/${role}`} replace />
 }
 
+/** Hash routing for static hosting under any subpath (e.g. the shared preview build). */
+const Router = import.meta.env.VITE_HASH_ROUTER === '1' ? HashRouter : BrowserRouter
+
 export default function App() {
   const [ready, setReady] = useState(false)
   useEffect(() => {
@@ -83,7 +90,7 @@ export default function App() {
   }, [])
   if (!ready) return <Loading />
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<Home />} />
@@ -92,6 +99,7 @@ export default function App() {
           <Route path="student/assignment/:skillId" element={<SkillPage context="assignment" />} />
           <Route path="student/retention/:skillId" element={<RetentionPage />} />
           <Route path="student/diagnostic" element={<DiagnosticPage />} />
+          <Route path="student/bugs" element={<BugBankPage />} />
           <Route path="student/games" element={<GamesHub />} />
           <Route path="student/games/:game" element={<GameRoute />} />
           <Route path="student/rankings" element={<RankingsPage />} />
@@ -100,6 +108,7 @@ export default function App() {
           <Route path="teacher" element={<TeacherHome />} />
           <Route path="teacher/section/:sectionId" element={<SectionPage />} />
           <Route path="teacher/student/:studentId" element={<TeacherStudentPage />} />
+          <Route path="teacher/explanations" element={<ExplanationsPage />} />
           <Route path="teacher/roster" element={<RosterUploadPage />} />
           <Route path="admin" element={<AdminAnalytics />} />
           <Route path="admin/import" element={<AdminImport />} />
@@ -109,6 +118,6 @@ export default function App() {
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>
-    </BrowserRouter>
+    </Router>
   )
 }

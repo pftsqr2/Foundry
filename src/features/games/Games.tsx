@@ -3,18 +3,22 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { MathText } from '../../components/MathText'
 import { Button, Card, Loading, ProgressBar } from '../../components/ui'
 import { SKILLS, skillById } from '../../content/curriculum'
-import type { Tier } from '../../domain/types'
-import { toChoiceItem, toMatchPairs, toSpotMistake, type ChoiceItem, type MatchPair, type SpotMistakeItem } from '../../engine/games/adapter'
+import type { Question, Tier } from '../../domain/types'
+import { MathInput } from '../../components/MathInput'
+import { WhyPanel } from '../../components/WhyPanel'
+import { checkAnswer } from '../../engine/answer/check'
+import { toMatchPairs, toSpotMistake, type MatchPair, type SpotMistakeItem } from '../../engine/games/adapter'
 import { createRng, randomSeed } from '../../engine/generators/core'
 import { generateQuestion } from '../../engine/generators/registry'
 import { tiersForStage } from '../../engine/mastery'
 import { recordPlay } from '../../services/games'
+import { fallDurationMs } from '../../services/practice'
 import { getStudentOverview, stageOf } from '../../services/learning'
 import { useSession } from '../../state/session'
 import { useLive } from '../../state/useLive'
 
 const GAMES = [
-  { id: 'falling', name: 'Falling Blocks', icon: '🧱', blurb: 'Answer each problem before its block reaches the bottom. Has a no-timer mode.' },
+  { id: 'falling', name: 'Falling Blocks', icon: '🧱', blurb: 'Type the answer before each block falls into the water. Starts very easy and gets harder.' },
   { id: 'spot', name: 'Spot the Mistake', icon: '🔎', blurb: 'Find the broken step in a worked solution, then pick the fix.' },
   { id: 'match', name: 'Match & Translate', icon: '🔗', blurb: 'Pair each problem or phrase with its value or expression.' },
 ] as const
@@ -84,13 +88,13 @@ function GameFrame({ title, skillId, children }: { title: string; skillId: strin
   )
 }
 
-function GameOver({ score, total, xp, onAgain }: { score: number; total: number; xp: number; onAgain(): void }) {
+function GameOver({ score, total, xp, onAgain, extra }: { score: number; total: number; xp: number; onAgain(): void; extra?: string }) {
   return (
     <Card>
       <div role="status" className="space-y-3">
         <h2 className="text-2xl font-bold">Game over</h2>
         <p className="text-lg">
-          {score} of {total} correct · +{xp} XP
+          {score} of {total} correct · +{xp} XP{extra && ` · ${extra}`}
         </p>
         <div className="flex gap-3">
           <Button onClick={onAgain}>Play again</Button>
@@ -106,136 +110,262 @@ function GameOver({ score, total, xp, onAgain }: { score: number; total: number;
 // ---------------------------------------------------------------- Falling Blocks
 
 const FALL_ITEMS = 10
-const AREA = 340
+/** Very easy first, then steadily harder: 3 basic, 4 standard, 3 advanced. */
+const FALL_TIERS: Tier[] = ['basic', 'basic', 'basic', 'standard', 'standard', 'standard', 'standard', 'advanced', 'advanced', 'advanced']
+
+function typedQuestion(skillId: string, tier: Tier, rng: ReturnType<typeof createRng>): Question {
+  for (let i = 0; i < 12; i++) {
+    const q = generateQuestion(skillId, tier, rng)
+    if (q.answer.kind === 'math') return q
+  }
+  return generateQuestion(skillId, 'basic', rng)
+}
 
 export function FallingBlocks() {
   const { skillId, studentId, tiers } = useGameSetup()
   const ready = tiers !== null
   const bump = useSession((s) => s.bump)
+  const reduced = prefersReducedMotion()
   const [round, setRound] = useState(0)
-  const [timed, setTimed] = useState(() => !prefersReducedMotion())
+  const [timed, setTimed] = useState(() => !reduced)
   const [started, setStarted] = useState(false)
-  const items = useMemo<ChoiceItem[]>(() => {
-    if (!tiers) return []
+  const items = useMemo<Question[]>(() => {
     const rng = createRng(randomSeed())
-    return Array.from({ length: FALL_ITEMS }, (_, i) => toChoiceItem(generateQuestion(skillId, tiers[i % tiers.length], rng), rng))
+    return FALL_TIERS.map((t) => typedQuestion(skillId, t, rng))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skillId, round, ready])
   const [idx, setIdx] = useState(0)
   const [y, setY] = useState(0)
+  const [value, setValue] = useState('')
   const [score, setScore] = useState(0)
   const [xp, setXp] = useState(0)
-  const [flash, setFlash] = useState<string | null>(null)
+  const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [combo, setCombo] = useState(0)
+  const [bestCombo, setBestCombo] = useState(0)
+  const [shield, setShield] = useState(true)
+  const [misses, setMisses] = useState<{ q: Question; typed: string }[]>([])
+  const [areaH, setAreaH] = useState(320)
   const lock = useRef(false)
+  const yRef = useRef(0)
 
   const item = items[idx]
-  const duration = Math.max(7, 16 - idx) * 1000 // gradual pacing: each block falls a bit faster
+  const duration = fallDurationMs(idx)
 
-  async function resolve(correct: boolean, text: string) {
+  // Keep the play area and the answer box on screen together, keypad or not.
+  useEffect(() => {
+    const fit = () => {
+      const kb = window.mathVirtualKeyboard
+      const kbH = kb?.visible ? kb.boundingRect.height : 0
+      setAreaH(Math.round(Math.max(170, Math.min(340, window.innerHeight - kbH - 230))))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    window.mathVirtualKeyboard?.addEventListener('geometrychange', fit)
+    return () => {
+      window.removeEventListener('resize', fit)
+      window.mathVirtualKeyboard?.removeEventListener('geometrychange', fit)
+    }
+  }, [])
+
+  async function resolve(correct: boolean, typed: string) {
     if (lock.current || !item) return
     lock.current = true
-    setFlash(text)
-    if (correct) setScore((s) => s + 1)
-    const res = await recordPlay(studentId, item, correct)
+    const answer = item.answer.kind === 'math' ? item.answer.latex : ''
+    if (correct) {
+      setScore((s) => s + 1)
+      setCombo((c) => {
+        setBestCombo((b) => Math.max(b, c + 1))
+        return c + 1
+      })
+      setFlash({ ok: true, text: '✓ Correct!' })
+    } else {
+      setMisses((m) => [...m, { q: item, typed }])
+      const shown = `The answer was $${answer}$.`
+      if (shield) {
+        setShield(false)
+        setFlash({ ok: false, text: `🛡 Shield used, combo safe. ${shown}` })
+      } else {
+        setCombo(0)
+        setFlash({ ok: false, text: `✗ ${shown}` })
+      }
+    }
+    const res = await recordPlay(studentId, { questionId: item.id, skillId: item.skillId, tier: item.tier }, correct)
     setXp((x) => x + res.attempt.xp)
     bump()
-    setTimeout(() => {
-      setIdx((i) => i + 1)
-      setY(0)
-      setFlash(null)
-      lock.current = false
-    }, 700)
+    setTimeout(
+      () => {
+        setIdx((i) => i + 1)
+        setY(0)
+        yRef.current = 0
+        setValue('')
+        setFlash(null)
+        lock.current = false
+      },
+      correct ? 700 : 1800,
+    )
   }
 
+  function submit() {
+    if (!item || flash || paused || !value.trim()) return
+    const r = checkAnswer(item.answer, value)
+    if (r.verdict === 'invalid') {
+      setFlash(null)
+      return
+    }
+    void resolve(r.verdict === 'correct', value)
+  }
+
+  // The fall itself: one animation frame at a time, so the block visibly drops.
   useEffect(() => {
-    if (!started || !timed || !item || flash) return
+    if (!started || !timed || !item || flash || paused) return
     let raf = 0
     let last = performance.now()
     const tick = (t: number) => {
       const dt = t - last
       last = t
-      setY((v) => {
-        const nv = v + dt / duration
-        if (nv >= 1) {
-          void resolve(false, 'The block reached the bottom. Next one!')
-          return 1
-        }
-        return nv
-      })
+      const nv = Math.min(1, yRef.current + dt / duration)
+      yRef.current = nv
+      setY(nv)
+      if (nv >= 1) {
+        void resolve(false, '')
+        return
+      }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, timed, idx, flash])
+  }, [started, timed, idx, flash, paused])
 
   if (!tiers) return <Loading />
   const restart = () => {
     setRound((r) => r + 1)
     setIdx(0)
     setY(0)
+    yRef.current = 0
+    setValue('')
     setScore(0)
     setXp(0)
+    setCombo(0)
+    setBestCombo(0)
+    setShield(true)
+    setPaused(false)
+    setMisses([])
     setStarted(false)
   }
+
+  const blockH = 76
+  const top = timed ? y * (areaH - blockH - 10) : (areaH - blockH) / 2
 
   return (
     <GameFrame title="Falling Blocks" skillId={skillId}>
       {!started ? (
         <Card>
-          <p className="mb-3 text-lg">{FALL_ITEMS} blocks. Tap the right answer before the block lands. Blocks speed up gently as you go.</p>
-          <label className="tap mb-4 flex items-center gap-3">
+          <p className="mb-3 text-lg">
+            {FALL_ITEMS} blocks fall one at a time. Type the answer before the block reaches the water. The first ones are very easy and fall slowly; they get harder as you go. Your first mistake is covered by a 🛡 shield, and you can pause any time.
+          </p>
+          <label className="tap mb-2 flex items-center gap-3">
             <input type="checkbox" className="h-6 w-6" checked={!timed} onChange={(e) => setTimed(!e.target.checked)} />
             <span>
               <strong>No-timer mode</strong> (blocks wait for you)
             </span>
           </label>
+          {reduced && <p className="mb-3 text-sm text-slate-700">Your device asks for less motion, so no-timer mode starts on. Untick it to watch the blocks fall.</p>}
           <Button onClick={() => setStarted(true)}>Start</Button>
         </Card>
       ) : !item ? (
-        <GameOver score={score} total={FALL_ITEMS} xp={xp} onAgain={restart} />
+        <FallingOver score={score} total={FALL_ITEMS} xp={xp} bestCombo={bestCombo} misses={misses} onAgain={restart} />
       ) : (
         <Card>
-          <div className="mb-2 flex justify-between text-sm">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>
-              Block {idx + 1} of {FALL_ITEMS}
+              Block {idx + 1} of {FALL_ITEMS} · {TIER_NAME[item.tier]}
             </span>
             <span>
-              Score {score} · +{xp} XP {timed ? '' : '· no timer'}
+              Score {score} · Combo {combo} (best {bestCombo})
+              {shield && <span title="First mistake is free"> · 🛡</span>} · +{xp} XP
             </span>
+            {timed && (
+              <Button variant="secondary" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
+                {paused ? '▶ Resume' : '⏸ Pause'}
+              </Button>
+            )}
           </div>
-          <div className="relative overflow-hidden rounded-xl border-2 border-slate-300 bg-gradient-to-b from-sky-50 to-white" style={{ height: AREA }}>
+          <div
+            className="relative overflow-hidden rounded-2xl border-2 border-blue-200 bg-gradient-to-b from-blue-50 via-white to-blue-50"
+            style={{ height: areaH }}
+          >
             <div
-              className="absolute left-1/2 w-72 max-w-[90%] -translate-x-1/2 rounded-xl border-2 border-blue-700 bg-blue-100 p-3 text-center text-xl shadow"
-              style={{ top: timed ? y * (AREA - 90) : AREA / 2 - 45 }}
+              className={`absolute left-1/2 flex min-w-56 max-w-[90%] items-center justify-center rounded-xl border-2 px-4 text-center text-xl shadow-md will-change-transform ${
+                flash ? (flash.ok ? 'border-emerald-600 bg-emerald-50' : 'border-amber-500 bg-amber-50') : 'border-blue-700 bg-white'
+              }`}
+              style={{ height: blockH, transform: `translate(-50%, ${top}px)` }}
             >
-              <MathText text={item.prompt.replace(/^[^$"]*?:\s*/, '')} />
+              {paused ? <span>Paused</span> : <MathText text={item.prompt.replace(/^[^$"]*?:\s*/, '')} />}
             </div>
-            <div className="absolute inset-x-0 bottom-0 h-2 bg-amber-400" aria-hidden="true" />
+            <div className="wave-water absolute inset-x-0 bottom-0 h-3 bg-blue-300" aria-hidden="true" />
+            <p
+              role="status"
+              className={`absolute inset-x-3 bottom-5 text-center text-lg font-bold ${flash && !flash.ok ? 'text-amber-900' : 'text-emerald-800'}`}
+            >
+              {flash && <span className="rounded-lg bg-white/90 px-3 py-1 shadow-sm"><MathText text={flash.text} /></span>}
+            </p>
           </div>
           {timed && <ProgressBar value={1 - y} label="Time left for this block" className="mt-2" />}
           <p className="sr-only" aria-live="polite">
             {item.prompt.replace(/\$/g, '')}
           </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            {item.choices.map((c, i) => (
-              <Button
-                key={i}
-                variant="secondary"
-                className="py-4 text-xl"
-                disabled={!!flash}
-                onClick={() => resolve(i === item.correctIndex, i === item.correctIndex ? 'Correct!' : 'Not that one. Keep going!')}
-              >
-                <MathText text={c} />
-              </Button>
-            ))}
+          <div data-answer-area className="mt-3 flex flex-wrap items-stretch gap-2">
+            <div className="min-w-0 flex-1">
+              <MathInput value={value} onChange={setValue} onSubmit={submit} label="Type your answer" disabled={!!flash || paused} autoFocus />
+            </div>
+            <Button onClick={submit} disabled={!!flash || paused || !value.trim()}>
+              Submit
+            </Button>
           </div>
-          <p role="status" className="mt-2 min-h-7 text-lg font-semibold">
-            {flash}
-          </p>
         </Card>
       )}
     </GameFrame>
+  )
+}
+
+const TIER_NAME: Record<Tier, string> = { basic: 'Easy', standard: 'Medium', advanced: 'Hard', conceptual: 'Concept' }
+
+function FallingOver({
+  score,
+  total,
+  xp,
+  bestCombo,
+  misses,
+  onAgain,
+}: {
+  score: number
+  total: number
+  xp: number
+  bestCombo: number
+  misses: { q: Question; typed: string }[]
+  onAgain(): void
+}) {
+  return (
+    <div className="space-y-4">
+      <GameOver score={score} total={total} xp={xp} onAgain={onAgain} extra={`Best combo: ${bestCombo}`} />
+      {misses.length > 0 && (
+        <Card title="Blocks to look at again">
+          <ul className="space-y-4">
+            {misses.map(({ q, typed }, i) => (
+              <li key={i} className="space-y-2 rounded-xl border border-slate-200 p-3">
+                <p className="text-lg">
+                  <MathText text={q.prompt} />
+                </p>
+                <p className="text-slate-700">{typed ? <MathText text={`You typed $${typed}$`} /> : 'The block landed before an answer.'}</p>
+                <WhyPanel steps={q.solution} answer={q.answer.kind === 'math' ? `$${q.answer.latex}$` : undefined} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
   )
 }
 
@@ -423,7 +553,7 @@ export function MatchTranslate() {
   const finished = pairs.length > 0 && matched.length === pairs.length
   const cls = (state: 'idle' | 'selected' | 'done' | 'wrong') =>
     `tap w-full rounded-xl border-2 px-3 py-3 text-left text-lg ${
-      state === 'done' ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : state === 'selected' ? 'border-blue-700 bg-blue-50' : state === 'wrong' ? 'border-red-600 bg-red-50' : 'border-slate-300 bg-white hover:bg-slate-50'
+      state === 'done' ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : state === 'selected' ? 'border-blue-700 bg-blue-50' : state === 'wrong' ? 'border-amber-500 bg-amber-50' : 'border-slate-300 bg-white hover:bg-slate-50'
     }`
 
   return (

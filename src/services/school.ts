@@ -2,6 +2,7 @@ import { DAY_MS } from '../config/learning'
 import { SKILLS } from '../content/curriculum'
 import { data } from '../data'
 import type {
+  MisconceptionTag,
   AlmostReason,
   Assignment,
   Attempt,
@@ -333,6 +334,8 @@ export interface SkillErrorStats {
   almostRetryIncorrect: number
   incorrect: number
   reasons: Record<AlmostReason, number>
+  /** Misconception tags on misses and near-misses (from the Bug Bank classifier). */
+  misconceptions: Partial<Record<MisconceptionTag, number>>
 }
 
 export function errorBreakdown(attempts: Attempt[]): SkillErrorStats[] {
@@ -341,7 +344,7 @@ export function errorBreakdown(attempts: Attempt[]): SkillErrorStats[] {
     if (a.context === 'diagnostic') continue
     let s = by.get(a.skillId)
     if (!s) {
-      s = { skillId: a.skillId, total: 0, correct: 0, almostRetryCorrect: 0, almostRetryIncorrect: 0, incorrect: 0, reasons: { not_simplified: 0, wrong_variable: 0, sign_error: 0, wrong_form: 0 } }
+      s = { skillId: a.skillId, total: 0, correct: 0, almostRetryCorrect: 0, almostRetryIncorrect: 0, incorrect: 0, reasons: { not_simplified: 0, wrong_variable: 0, sign_error: 0, wrong_form: 0 }, misconceptions: {} }
       by.set(a.skillId, s)
     }
     s.total++
@@ -350,6 +353,7 @@ export function errorBreakdown(attempts: Attempt[]): SkillErrorStats[] {
     else if (a.outcome === 'almost_retry_incorrect') s.almostRetryIncorrect++
     else s.incorrect++
     if (a.almostReason) s.reasons[a.almostReason]++
+    if (a.misconception) s.misconceptions[a.misconception] = (s.misconceptions[a.misconception] ?? 0) + 1
   }
   const order = new Map(SKILLS.map((k, i) => [k.id, i]))
   return [...by.values()].sort((a, b) => (order.get(a.skillId) ?? 99) - (order.get(b.skillId) ?? 99))

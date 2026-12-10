@@ -39,7 +39,7 @@ export const MASTERY_RULES = {
   RECENT_WINDOW: 12,
   familiar: { minXp: 40, minCorrect: 2 },
   proficient: { minXp: 120, recentCorrectAtStandardOrAbove: 3 },
-  mastered: { minXp: 300, correctAdvanced: 2, correctConceptual: 1 },
+  mastered: { minXp: 300, correctAdvanced: 2, correctConceptual: 1, correctExplain: 1 },
 }
 
 export const RETENTION = {
@@ -53,6 +53,32 @@ export const RETENTION = {
 }
 
 export const PRACTICE_SESSION_LENGTH = 5
+
+/**
+ * Serve every tier one step easier (Jay: many students lost math in elementary
+ * school). 1 = shifted (foundation items as "basic"); 0 = the original tiers.
+ * Mastered and Locked sets still include the original advanced items as stretch work.
+ */
+export const DIFFICULTY_SHIFT: 0 | 1 = 1
+
+/** Student-chosen session sizes. Minutes are estimates shown to the student, not timers. */
+export const SESSION_OPTIONS = [
+  { id: 'warmup', label: 'Quick Warm-up', minutes: 3, count: 3 },
+  { id: 'focus', label: 'Focus Set', minutes: 5, count: 5 },
+  { id: 'push', label: 'Mastery Push', minutes: 10, count: 10 },
+] as const
+export type SessionOptionId = (typeof SESSION_OPTIONS)[number]['id']
+
+/** Bonus for a first-try correct answer with no hints. Hints never reduce base XP. */
+export const SOLO_BONUS_XP = 5
+/** Bonus for each correct recovery warm-up item. */
+export const RECOVERY_BONUS_XP = 5
+/** Misses in a row (incorrect or missed retry) before a warm-up is offered. */
+export const RECOVERY_AFTER_MISSES = 2
+/** Weekly participation goal: days with any practice (Mon–Sun). Preferred over daily streaks. */
+export const WEEKLY_GOAL_DAYS = 3
+/** Bug Bank review set size. */
+export const BUG_REVIEW_COUNT = 5
 
 export const INVITE_CODE = {
   length: 6,

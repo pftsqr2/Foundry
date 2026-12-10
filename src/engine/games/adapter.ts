@@ -1,4 +1,4 @@
-import type { Question } from '../../domain/types'
+import type { MisconceptionTag, Question } from '../../domain/types'
 import { checkMath } from '../answer/check'
 import type { Rng } from '../generators/core'
 
@@ -15,6 +15,12 @@ export interface ChoiceItem {
   /** Text with $...$ math. */
   choices: string[]
   correctIndex: number
+  /** Worked steps, revealed one at a time after a miss ("Why?"). */
+  solution: string[]
+  /** Final answer as text with $...$ math. */
+  answerText: string
+  /** For each choice: the misconception it represents, when the generator predicted it. */
+  mistakeTags: (MisconceptionTag | null)[]
 }
 
 export interface SpotMistakeItem {
@@ -83,11 +89,25 @@ export function toChoiceItem(q: Question, rng: Rng, count = 3): ChoiceItem {
     const correct = q.choices[q.answer.correctIndex]
     const others = rng.shuffle(q.choices.filter((_, i) => i !== (q.answer as { correctIndex: number }).correctIndex)).slice(0, count - 1)
     const choices = rng.shuffle([correct, ...others])
-    return { questionId: q.id, skillId: q.skillId, tier: q.tier, prompt: q.prompt, choices, correctIndex: choices.indexOf(correct) }
+    return {
+      questionId: q.id,
+      skillId: q.skillId,
+      tier: q.tier,
+      prompt: q.prompt,
+      choices,
+      correctIndex: choices.indexOf(correct),
+      solution: q.solution,
+      answerText: correct,
+      mistakeTags: choices.map(() => null),
+    }
   }
   if (q.answer.kind !== 'math') throw new Error('Unsupported question for choice item')
   const answer = q.answer.latex
-  const pool = [signMutation(answer), ...numberMutations(answer, rng)].filter((x): x is string => !!x)
+  // Predicted mistakes make the best distractors: a wrong pick then tells us why.
+  const predicted = rng.shuffle([...(q.mistakes ?? [])])
+  const tagOf = new Map<string, MisconceptionTag>()
+  for (const m of predicted) if (!tagOf.has(m.latex)) tagOf.set(m.latex, m.tag)
+  const pool = [...predicted.map((m) => m.latex), signMutation(answer), ...numberMutations(answer, rng)].filter((x): x is string => !!x)
   const distractors: string[] = []
   for (const d of pool) {
     if (distractors.length >= count - 1) break
@@ -98,8 +118,19 @@ export function toChoiceItem(q: Question, rng: Rng, count = 3): ChoiceItem {
     const fallback = `${answer}+${k++}`
     if (!equivalentTo(fallback, answer)) distractors.push(fallback)
   }
-  const choices = rng.shuffle([answer, ...distractors]).map((c) => `$${c}$`)
-  return { questionId: q.id, skillId: q.skillId, tier: q.tier, prompt: q.prompt, choices, correctIndex: choices.indexOf(`$${answer}$`) }
+  const raw = rng.shuffle([answer, ...distractors])
+  const choices = raw.map((c) => `$${c}$`)
+  return {
+    questionId: q.id,
+    skillId: q.skillId,
+    tier: q.tier,
+    prompt: q.prompt,
+    choices,
+    correctIndex: choices.indexOf(`$${answer}$`),
+    solution: q.solution,
+    answerText: `$${answer}$`,
+    mistakeTags: raw.map((c) => (c === answer ? null : (tagOf.get(c) ?? null))),
+  }
 }
 
 /** Worked solution with one broken step (a changed number) to find and fix. */

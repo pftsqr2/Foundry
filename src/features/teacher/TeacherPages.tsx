@@ -27,6 +27,13 @@ import {
 } from '../../services/school'
 import { useSession } from '../../state/session'
 import { useLive } from '../../state/useLive'
+import type { MisconceptionTag } from '../../domain/types'
+import { MISCONCEPTIONS } from '../../engine/misconceptions'
+
+function topMisconception(m: Partial<Record<MisconceptionTag, number>>): string {
+  const top = (Object.entries(m) as [MisconceptionTag, number][]).filter(([k]) => k !== 'other').sort((x, y) => y[1] - x[1])[0]
+  return top ? `${MISCONCEPTIONS[top[0]].label} (${top[1]})` : '–'
+}
 
 function useTeacher() {
   const id = useSession((s) => s.userIds.teacher) ?? ''
@@ -374,6 +381,9 @@ export function SectionPage() {
                   <th scope="col" className="p-2">
                     Top “almost” pattern
                   </th>
+                  <th scope="col" className="p-2">
+                    Top misconception
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -391,6 +401,7 @@ export function SectionPage() {
                       <td className="p-2">{pct(b.almostRetryIncorrect)}</td>
                       <td className="p-2">{pct(b.incorrect)}</td>
                       <td className="p-2">{top && top[1] > 0 ? `${REASON_LABEL[top[0]]} (${top[1]})` : '–'}</td>
+                      <td className="p-2">{topMisconception(b.misconceptions)}</td>
                     </tr>
                   )
                 })}
@@ -582,7 +593,7 @@ export function RosterUploadPage() {
       <Card>
         <CsvImporter
           kind="students"
-          sampleHref="/samples/roster.csv"
+          sampleHref={`${import.meta.env.BASE_URL}samples/roster.csv`}
           importLabel="Create group"
           onImport={async (rows) => {
             const r = await importTeacherRoster(teacher.id, rows, course.trim() || 'My Math Group')

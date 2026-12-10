@@ -9,6 +9,8 @@ import { data } from '../../data'
 import { leaderboardFor } from '../../services/social'
 import { useSession } from '../../state/session'
 import { useLive } from '../../state/useLive'
+import { BugBankCard, WeeklyGoalCard } from './BugBank'
+import { WhaleSays } from '../../components/Whale'
 
 export function StudentDashboard() {
   const studentId = useSession((s) => s.userIds.student) ?? ''
@@ -32,7 +34,10 @@ export function StudentDashboard() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold">Hi {view.student.firstName}!</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-2xl font-extrabold">Hi {view.student.firstName}!</h1>
+        <WhaleSays size={64}>{rec ? 'Ready for a few problems? One step at a time.' : 'You’ve mastered everything here. Wow.'}</WhaleSays>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -70,6 +75,11 @@ export function StudentDashboard() {
           </ul>
         </Card>
       )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <WeeklyGoalCard studentId={studentId} />
+        <BugBankCard studentId={studentId} />
+      </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card title="Class ranking">

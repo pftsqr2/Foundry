@@ -78,3 +78,22 @@ describe('rankings privacy', () => {
     expect(defaultScope({ defaultRankingScope: 'school', allowGlobalRankings: true }, 'class')).toBe('class')
   })
 })
+
+describe('choice items explain misses', () => {
+  it('carries the solution and tags predicted-mistake distractors, never the answer', async () => {
+    const { MATH_SOURCES } = await import('../generators/math')
+    const { createRng } = await import('../generators/core')
+    let tagged = 0
+    for (const src of MATH_SOURCES) {
+      const rng = createRng(7)
+      for (let i = 0; i < 20; i++) {
+        const q = src.next('standard', rng)
+        const item = toChoiceItem(q, rng)
+        expect(item.solution.length).toBeGreaterThan(0)
+        expect(item.mistakeTags[item.correctIndex]).toBeNull()
+        tagged += item.mistakeTags.filter(Boolean).length
+      }
+    }
+    expect(tagged).toBeGreaterThan(20)
+  })
+})

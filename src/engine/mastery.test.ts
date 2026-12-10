@@ -14,9 +14,10 @@ import {
 } from './mastery'
 
 let n = 0
-function attempt(tier: Tier, outcome: Outcome = 'correct', at = 1000 + n): Attempt {
+function attempt(tier: Tier, outcome: Outcome = 'correct', at = 1000 + n, itemKind?: 'explain'): Attempt {
   n++
   return {
+    ...(itemKind ? { itemKind } : {}),
     id: `a${n}`,
     studentId: 's1',
     skillId: 'k1',
@@ -86,6 +87,11 @@ describe('mastery stage transitions', () => {
       'proficient',
     )
   })
+  it('requires an "explain it to a 5-year-old" item for Mastered', () => {
+    const base = [...Array.from({ length: 4 }, () => attempt('standard')), ...Array.from({ length: 5 }, () => attempt('advanced'))]
+    expect(replay([...base, attempt('conceptual'), attempt('conceptual')]).stage).toBe('proficient')
+    expect(replay([...base, attempt('conceptual', 'correct', undefined, 'explain')]).stage).toBe('mastered')
+  })
   it('requires advanced and conceptual evidence for Mastered', () => {
     const noConceptual = replay([
       ...Array.from({ length: 4 }, () => attempt('standard')),
@@ -96,7 +102,7 @@ describe('mastery stage transitions', () => {
     const withConceptual = replay([
       ...Array.from({ length: 4 }, () => attempt('standard')),
       ...Array.from({ length: 5 }, () => attempt('advanced')),
-      attempt('conceptual'),
+      attempt('conceptual', 'correct', undefined, 'explain'),
     ])
     expect(withConceptual.stage).toBe('mastered')
     expect(withConceptual.masteredAt).not.toBeNull()
@@ -108,7 +114,7 @@ describe('mastery stage transitions', () => {
     expect(later.stage).toBe('familiar')
   })
   it('evidence alone never grants Locked Mastery', () => {
-    const many = Array.from({ length: 30 }, (_, i) => attempt(i % 3 === 0 ? 'conceptual' : 'advanced'))
+    const many = Array.from({ length: 30 }, (_, i) => (i % 3 === 0 ? attempt('conceptual', 'correct', undefined, 'explain') : attempt('advanced')))
     expect(stageFromEvidence(2000, many)).toBe('mastered')
   })
 })

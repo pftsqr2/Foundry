@@ -3,9 +3,11 @@ import type {
   Assignment,
   Attempt,
   AuditLogEntry,
+  BugBankEntry,
   Challenge,
   ClassSection,
   DuplicateFlag,
+  Explanation,
   InviteCode,
   Parent,
   School,
@@ -75,6 +77,14 @@ export interface DuplicateRepo extends Repo<DuplicateFlag> {
   byTeacher(teacherId: string): Promise<DuplicateFlag[]>
 }
 
+export interface BugBankRepo extends Repo<BugBankEntry> {
+  forStudent(studentId: string): Promise<BugBankEntry[]>
+}
+
+export interface ExplanationRepo extends Repo<Explanation> {
+  forStudents(studentIds: string[]): Promise<Explanation[]>
+}
+
 export interface KeyValueStore {
   getItem(key: string): Promise<string | null>
   setItem(key: string, value: string): Promise<void>
@@ -95,6 +105,8 @@ export interface DataLayer {
   challenges: ChallengeRepo
   audit: AuditRepo
   duplicates: DuplicateRepo
+  bugBank: BugBankRepo
+  explanations: ExplanationRepo
   kv: KeyValueStore
   /** Wipe everything (used by "Reset demo data"). */
   wipe(): Promise<void>

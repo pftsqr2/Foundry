@@ -1,19 +1,49 @@
 @import "tailwindcss";
 
+/*
+ * Bluewhale theme: deep ocean blues (the brand's own "blue" scale replaces
+ * Tailwind's), white cards, a mist-blue ground, and Nunito for a friendly but
+ * calm voice. blue-700 on white and white on blue-700 both pass WCAG AA.
+ */
+@theme {
+  --color-blue-50: #eef6fc;
+  --color-blue-100: #d8ebf8;
+  --color-blue-200: #b3d6f1;
+  --color-blue-300: #7fb8e5;
+  --color-blue-400: #4795d3;
+  --color-blue-500: #2477bd;
+  --color-blue-600: #1764a6;
+  --color-blue-700: #10528c;
+  --color-blue-800: #0c4374;
+  --color-blue-900: #0a365d;
+  --color-blue-950: #06223d;
+  --font-sans: 'Nunito', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
 html { font-size: 17px; }
-body { background: #f8fafc; color: #0f172a; -webkit-font-smoothing: antialiased; }
+body {
+  background: #f2f8fc;
+  color: #0b1f33;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { letter-spacing: -0.01em; }
 
 /* Visible focus for keyboard users (WCAG 2.4.7) */
-:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 3px solid #10528c; outline-offset: 2px; border-radius: 6px; }
 
 .tap { min-height: 44px; min-width: 44px; }
 
-math-field { font-size: 1.5rem; min-height: 52px; width: 100%; border: 2px solid #64748b; border-radius: 10px; padding: 6px 10px; background: white; display: block; }
-math-field:focus-within { border-color: #1d4ed8; }
+math-field { font-size: 1.5rem; min-height: 52px; width: 100%; border: 2px solid #7fb8e5; border-radius: 12px; padding: 6px 10px; background: white; display: block; }
+math-field:focus-within { border-color: #10528c; }
+
+/* A soft wave under the header. */
+.wave { height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14'%3E%3Cpath d='M0 0h120v6c-15 0-15 8-30 8S75 6 60 6 45 14 30 14 15 6 0 6z' fill='%23ffffff'/%3E%3C/svg%3E") repeat-x; background-size: 120px 14px; }
 
 @keyframes pop { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
 .animate-pop { animation: pop .5s ease-out both; }
+@keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+.animate-bob { animation: bob 3s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .animate-pop { animation: none; }
+  .animate-pop, .animate-bob { animation: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

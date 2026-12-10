@@ -4,9 +4,11 @@ import type {
   Assignment,
   Attempt,
   AuditLogEntry,
+  BugBankEntry,
   Challenge,
   ClassSection,
   DuplicateFlag,
+  Explanation,
   InviteCode,
   Parent,
   School,
@@ -31,6 +33,8 @@ class MathFoundryDB extends Dexie {
   audit!: Table<AuditLogEntry, string>
   duplicates!: Table<DuplicateFlag, string>
   kv!: Table<{ key: string; value: string }, string>
+  bugBank!: Table<BugBankEntry, string>
+  explanations!: Table<Explanation, string>
 
   constructor(name: string) {
     super(name)
@@ -49,6 +53,10 @@ class MathFoundryDB extends Dexie {
       audit: 'id, at',
       duplicates: 'id, teacherId',
       kv: 'key',
+    })
+    this.version(2).stores({
+      bugBank: 'id, studentId, skillId',
+      explanations: 'id, studentId, skillId',
     })
   }
 }
@@ -122,6 +130,14 @@ export function createDexieDataLayer(name = 'mathfoundry'): DataLayer {
     duplicates: {
       ...repo(db.duplicates),
       byTeacher: (teacherId) => db.duplicates.where('teacherId').equals(teacherId).toArray(),
+    },
+    bugBank: {
+      ...repo(db.bugBank),
+      forStudent: (id) => db.bugBank.where('studentId').equals(id).toArray(),
+    },
+    explanations: {
+      ...repo(db.explanations),
+      forStudents: (ids) => db.explanations.where('studentId').anyOf(ids).toArray(),
     },
     kv: {
       getItem: async (key) => (await db.kv.get(key))?.value ?? null,

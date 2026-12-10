@@ -1,6 +1,8 @@
 import { DAY_MS, RETENTION } from '../config/learning'
 import { SKILLS } from '../content/curriculum'
 import type {
+  BugBankEntry,
+  Explanation,
   Admin,
   AlmostReason,
   Assignment,
@@ -18,6 +20,7 @@ import type {
   Teacher,
 } from '../domain/types'
 import { createRng, type Rng } from '../engine/generators/core'
+import { generateQuestion } from '../engine/generators/registry'
 import { applyAttempt, newProgress, tiersForStage, xpFor } from '../engine/mastery'
 import { generateNickname } from '../engine/nicknames'
 import type { DataLayer } from './repos'
@@ -178,6 +181,7 @@ function simulateSkill(
       xp: xpFor(tier, outcome),
       context: 'practice',
       at,
+      ...(tier === 'conceptual' && i % 2 === 0 ? { itemKind: 'explain' as const } : {}),
     }
     seen.push(a)
     out.push(a)
@@ -328,4 +332,56 @@ export async function seedDemoData(data: DataLayer, t0: number): Promise<void> {
   await data.assignments.bulkPut(assignments)
   await data.challenges.bulkPut(challenges)
   await data.duplicates.bulkPut(duplicates)
+
+  // Round 2 demo content (all fictional): a few Bug Bank items for Avery and
+  // "explain it simply" answers waiting in Ms. Rivera's review queue.
+  const bugRng = createRng(1210)
+  // Use each question's own predicted mistake so the stored answer matches the question.
+  const bugs: BugBankEntry[] = []
+  for (const [i, skillId] of ['neg-addsub', 'simp-distribute', 'frac-addsub', 'mul-decimal', 'eq-two-step', 'simp-distribute'].entries()) {
+    for (let tries = 0; tries < 20; tries++) {
+      const question = generateQuestion(skillId, 'standard', bugRng)
+      const m = question.mistakes?.[0]
+      if (!m) continue
+      bugs.push({
+        id: `seed-bug-${i}`,
+        studentId: avery.id,
+        skillId,
+        subject: 'math',
+        tag: m.tag,
+        question: { ...question, id: `review-seed-${i}` },
+        studentAnswer: m.latex,
+        at: t0 - (i % 3) * DAY_MS - (i + 1) * 3600000,
+        resolved: false,
+        reviewCount: 0,
+      })
+      break
+    }
+  }
+  const explanations: Explanation[] = [
+    {
+      studentId: students[4].id,
+      skillId: 'frac-addsub',
+      prompt: 'Which is the simplest correct way to explain why we need a common denominator?',
+      text: 'You can only add pieces that are the same size. So first you cut both pizzas into the same size slices, then you count the slices.',
+    },
+    {
+      studentId: students[8].id,
+      skillId: 'neg-addsub',
+      prompt: 'Which is the simplest correct way to explain subtracting a negative?',
+      text: 'Taking away a debt is like getting money.',
+    },
+  ].map((e, i) => ({
+    ...e,
+    id: `seed-exp-${i}`,
+    subject: 'math' as const,
+    at: t0 - (i + 1) * 5 * 3600000,
+    status: 'new' as const,
+    teacherRating: null,
+    teacherNote: null,
+    autoScore: null,
+    autoFeedback: null,
+  }))
+  await data.bugBank.bulkPut(bugs)
+  await data.explanations.bulkPut(explanations)
 }
