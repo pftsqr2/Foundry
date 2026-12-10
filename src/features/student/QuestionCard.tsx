@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MathInput } from '../../components/MathInput'
 import { MathText } from '../../components/MathText'
 import { Button } from '../../components/ui'
+import { WhyPanel } from '../../components/WhyPanel'
 import type { AlmostReason, MisconceptionTag, Outcome, Question } from '../../domain/types'
 import { checkAnswer } from '../../engine/answer/check'
 import { classifyMiss, MISCONCEPTIONS, missFeedback } from '../../engine/misconceptions'
@@ -39,6 +40,7 @@ export function QuestionCard({
   nextLabel = 'Next question',
   label,
   onExplain,
+  autoAdvance = true,
 }: {
   question: Question
   onGraded(g: Graded): void
@@ -50,6 +52,8 @@ export function QuestionCard({
   label?: string
   /** Called when the student sends a free-text explanation (explain items only). */
   onExplain?(text: string): Promise<void> | void
+  /** Correct answers move on by themselves after a short beat. */
+  autoAdvance?: boolean
 }) {
   const [phase, setPhase] = useState<Phase>('first')
   const [value, setValue] = useState('')
@@ -63,9 +67,19 @@ export function QuestionCard({
   const [explainSent, setExplainSent] = useState(false)
   const nextRef = useRef<HTMLButtonElement>(null)
 
+  const onNextRef = useRef(onNext)
   useEffect(() => {
-    if (phase === 'done') nextRef.current?.focus()
-  }, [phase])
+    onNextRef.current = onNext
+  })
+  const waitsForExplain = question.itemKind === 'explain' && !!onExplain
+  useEffect(() => {
+    if (phase !== 'done') return
+    nextRef.current?.focus()
+    if (autoAdvance && final !== null && final !== 'incorrect' && final !== 'almost_retry_incorrect' && !waitsForExplain) {
+      const t = setTimeout(() => onNextRef.current(), 900)
+      return () => clearTimeout(t)
+    }
+  }, [phase, final, autoAdvance, waitsForExplain])
 
   const usesChoices = question.format === 'multiple_choice' || question.format === 'segment_select'
   const input: string | number = usesChoices ? (choice ?? -1) : value
@@ -102,13 +116,15 @@ export function QuestionCard({
         setPhase('retry')
       } else {
         setMessage({ tone: 'calm', text: missFeedback(missTag) })
+        setTag(missTag)
         finish('incorrect', null, missTag)
       }
       return
     }
     // second attempt after "almost": graded normally
     const ok = r.verdict === 'correct'
-    setMessage(ok ? { tone: 'good', text: 'Yes! You fixed it.' } : { tone: 'calm', text: 'Good effort. Here’s the worked solution:' })
+    setMessage(ok ? { tone: 'good', text: 'Yes! You fixed it.' } : { tone: 'calm', text: 'Good effort. Tap “Why?” to see it step by step.' })
+    if (!ok && missTag && missTag !== 'other') setTag(missTag)
     finish(outcomeFor('almost', ok), almostReason, ok ? tag : (missTag ?? tag))
   }
 
@@ -124,7 +140,7 @@ export function QuestionCard({
     calm: 'border-slate-400 bg-slate-50 text-slate-900',
     info: 'border-slate-400 bg-slate-50 text-slate-900',
   }
-  const toneIcon = { good: '✓', almost: '↻', calm: '→', info: 'ℹ' }
+  const toneIcon = { good: '✓', almost: '↻', calm: '✗', info: 'ℹ' }
 
   const body = (
     <div className="space-y-4">
@@ -160,6 +176,7 @@ export function QuestionCard({
             {(question.choices ?? question.segments ?? []).map((c, i) => {
               const selected = choice === i
               const isAnswer = phase === 'done' && question.answer.kind !== 'math' && 'correctIndex' in question.answer && question.answer.correctIndex === i
+              const wrongPick = phase === 'done' && selected && !isAnswer
               return (
                 <button
                   key={i}
@@ -168,13 +185,14 @@ export function QuestionCard({
                   aria-checked={selected}
                   disabled={phase === 'done'}
                   onClick={() => setChoice(i)}
-                  className={`tap rounded-xl border-2 px-4 py-3 text-left text-lg ${selected ? 'border-blue-700 bg-blue-50' : 'border-slate-300 bg-white hover:bg-slate-50'} ${isAnswer ? 'border-emerald-600' : ''}`}
+                  className={`tap rounded-xl border-2 px-4 py-3 text-left text-lg ${selected ? 'border-blue-700 bg-blue-50' : 'border-slate-300 bg-white hover:bg-slate-50'} ${isAnswer ? 'border-emerald-600 bg-emerald-50' : ''} ${wrongPick ? 'border-amber-500 bg-amber-50' : ''}`}
                 >
                   <span aria-hidden="true" className="mr-2 font-bold">
                     {selected ? '●' : '○'}
                   </span>
                   <MathText text={c} />
                   {isAnswer && <span className="ml-2 font-semibold text-emerald-800">✓ correct answer</span>}
+                  {wrongPick && <span className="ml-2 font-semibold text-amber-900">✗ your pick</span>}
                 </button>
               )
             })}
@@ -214,22 +232,8 @@ export function QuestionCard({
         </div>
       </div>
 
-      {phase === 'done' && showSolution && final !== 'correct' && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <h3 className="mb-2 font-bold">Worked solution</h3>
-          <ol className="list-decimal space-y-1 pl-6 text-lg">
-            {question.solution.map((step, i) => (
-              <li key={i}>
-                <MathText text={step} />
-              </li>
-            ))}
-          </ol>
-          {question.answer.kind === 'math' && (
-            <p className="mt-2 text-lg">
-              Answer: <MathText text={`$${question.answer.latex}$`} />
-            </p>
-          )}
-        </div>
+      {phase === 'done' && showSolution && final !== 'correct' && final !== 'almost_retry_correct' && (
+        <WhyPanel steps={question.solution} answer={question.answer.kind === 'math' ? `$${question.answer.latex}$` : undefined} tag={tag} />
       )}
 
       {phase === 'done' && isExplain && onExplain && (

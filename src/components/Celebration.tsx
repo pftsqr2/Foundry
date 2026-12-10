@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { STAGE_LABEL } from '../config/learning'
 import type { MasteryStage } from '../domain/types'
 import { Button } from './ui'
+import { Whale } from './Whale'
 
 export type CelebrationEvent = { kind: 'level'; level: number } | { kind: 'stage'; stage: MasteryStage; skillName: string }
 
@@ -17,11 +18,9 @@ export function Celebration({ event, onClose }: { event: CelebrationEvent | null
     event.kind === 'level' ? `Level up! You reached level ${event.level}.` : `New stage: ${STAGE_LABEL[event.stage]} in ${event.skillName}!`
   return (
     <div role="status" aria-live="polite" className="fixed inset-x-0 top-20 z-40 flex justify-center px-4">
-      <div className="animate-pop flex items-center gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 px-5 py-3 shadow-lg">
-        <span aria-hidden="true" className="text-3xl">
-          {event.kind === 'level' ? '🎉' : '⭐'}
-        </span>
-        <span className="text-lg font-bold text-amber-950">{text}</span>
+      <div className="animate-pop flex items-center gap-3 rounded-2xl border-2 border-blue-300 bg-white px-5 py-3 shadow-lg">
+        <Whale size={56} mood="cheer" />
+        <span className="text-lg font-bold text-blue-950">{text}</span>
         <Button variant="ghost" onClick={onClose} aria-label="Dismiss">
           ✕
         </Button>

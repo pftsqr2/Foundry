@@ -5,6 +5,7 @@ import { Loading } from './components/ui'
 import type { Role } from './domain/types'
 import { AdminAnalytics, AdminImport, AdminPeople, AdminSettings } from './features/admin/AdminPages'
 import { ChallengesPage, ProfilePage, RankingsPage } from './features/challenges/Social'
+import { BrandMark } from './components/Whale'
 import { GameRoute, GamesHub } from './features/games/Games'
 import { BugBankPage } from './features/student/BugBank'
 import { ExplanationsPage } from './features/teacher/Explanations'
@@ -49,11 +50,9 @@ function Shell() {
         Skip to content
       </a>
       <RoleBar />
-      <header className="border-b border-slate-200 bg-white">
+      <header className="bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
-          <span className="text-xl font-extrabold text-blue-800">
-            <span aria-hidden="true">∑ </span>MathFoundry
-          </span>
+          <BrandMark />
           <nav aria-label="Main" className="flex flex-wrap gap-1">
             {NAV[role].map((n) => (
               <NavLink
@@ -68,6 +67,7 @@ function Shell() {
           </nav>
         </div>
       </header>
+      <div className="wave" aria-hidden="true" />
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
         <Outlet />
       </main>

@@ -14,6 +14,7 @@ import { useSession } from '../../state/session'
 import { useLive } from '../../state/useLive'
 import { recoveryItems } from '../../services/practice'
 import { QuestionCard, type Graded } from './QuestionCard'
+import { Whale } from '../../components/Whale'
 
 export interface SessionSummary {
   correct: number
@@ -226,9 +227,12 @@ export function SessionResult({
   return (
     <Card>
       <div role="status" className="space-y-3">
-        <h2 className="text-2xl font-bold">
-          <span aria-hidden="true">✓ </span>Set complete
-        </h2>
+        <div className="flex items-center gap-3">
+          <Whale size={84} mood="cheer" className="animate-pop" />
+          <h2 className="text-2xl font-bold">
+            <span aria-hidden="true">✓ </span>Set complete
+          </h2>
+        </div>
         <p className="text-lg">
           You got <strong>{summary.correct}</strong> of {summary.total} correct
           {summary.xp > 0 && (

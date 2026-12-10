@@ -66,3 +66,9 @@ Judgment calls made while building the prototype. Each one is easy to change lat
 - **Reading load:** about 30% of standard items in five skills are one-sentence real-life word problems (theater seats, snack prices, pizza, temperature, phone plan). The rest stay symbol-only.
 - **Teacher error table:** added a "Top misconception" column next to the "almost" pattern.
 - **Seed:** Avery has a few Bug Bank items, and Ms. Rivera has 2 student explanations to review (all fictional). Browsers that already hold demo data need **Reset demo data** to see them.
+
+## Round 3: Instant feedback and the Bluewhale look
+
+- **Instant right/wrong:** every answer is marked right away (✓ green, ✗ amber, never red). A correct answer moves to the next question by itself after about 0.9 s in practice, or 0.7 s in Beat the Score and Live duels. A miss stays on screen with a **Why?** button that reveals the worked solution **one step per tap** ("Next step", or "Show all"). If the chosen distractor matches a predicted mistake, its tip ("Subtracting a negative is adding…") shows above the steps. "Explain it simply" items do not auto-advance, so the optional write-in box stays reachable.
+- **Challenge distractors** now come from the generator's predicted mistakes first, so a wrong pick in a duel can usually say *why* it was wrong.
+- **Bluewhale theme:** the brand's blue scale replaces Tailwind's (blue-700 `#10528c` passes AA both ways), with a mist-blue background, a wave under the header, Nunito from Google Fonts, and an original whale mascot drawn in SVG (`src/components/Whale.tsx`). The whale appears in only a few places: the logo, the dashboard greeting, Set complete, level-up toasts, and the empty Bug Bank. The brand name lives in `src/config/brand.ts` because trademark clearance is still open.

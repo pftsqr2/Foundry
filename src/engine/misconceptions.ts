@@ -71,6 +71,6 @@ export function classifyMiss(q: Question, input: string | number, result: CheckR
 
 /** Feedback copy for a plain miss: calm, and pointing at the next action. */
 export function missFeedback(tag: MisconceptionTag | null): string {
-  if (!tag || tag === 'other') return 'Not yet. Let’s look at it one step at a time:'
-  return `${MISCONCEPTIONS[tag].tip} Here’s the worked solution:`
+  if (!tag || tag === 'other') return 'Not quite. Tap “Why?” to see it step by step.'
+  return `Not quite. ${MISCONCEPTIONS[tag].tip}`
 }

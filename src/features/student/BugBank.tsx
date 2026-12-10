@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MathText } from '../../components/MathText'
-import { Button, Card, Empty, Loading } from '../../components/ui'
+import { Button, Card, Loading } from '../../components/ui'
+import { WhaleSays } from '../../components/Whale'
 import { BUG_REVIEW_COUNT } from '../../config/learning'
 import { skillById } from '../../content/curriculum'
 import { data } from '../../data'
@@ -129,7 +130,7 @@ export function BugBankPage() {
         Every miss and “almost” answer lands here, sorted by the kind of slip. Fix one correctly and it moves to “fixed”. Bugs are how everyone learns, so there is no penalty for having them.
       </p>
       {s.open.length === 0 ? (
-        <Empty>No open bugs right now. {s.fixed > 0 && `You’ve fixed ${s.fixed}.`}</Empty>
+        <WhaleSays mood="cheer">No open bugs right now. {s.fixed > 0 && `You’ve fixed ${s.fixed}.`}</WhaleSays>
       ) : (
         <>
           <Button onClick={() => startReview(pickWeakSet(entries))}>Review my {Math.min(BUG_REVIEW_COUNT, s.open.length)} weak problems</Button>

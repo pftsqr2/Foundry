@@ -5,6 +5,7 @@ import { SKILLS, skillById } from '../../content/curriculum'
 import { data } from '../../data'
 import type { Challenge, RankingScope, Student, Subject } from '../../domain/types'
 import { toChoiceItem, type ChoiceItem } from '../../engine/games/adapter'
+import { WhyPanel } from '../../components/WhyPanel'
 import { createRng, randomSeed } from '../../engine/generators/core'
 import { generateQuestion } from '../../engine/generators/registry'
 import { isAcceptableCustomNickname, nicknameOptions } from '../../engine/nicknames'
@@ -170,6 +171,7 @@ function Duel({
   const [score, setScore] = useState(0)
   const [bot, setBot] = useState({ answered: 0, score: 0 })
   const [flash, setFlash] = useState('')
+  const [picked, setPicked] = useState<number | null>(null)
   const finished = useRef(false)
 
   // Simulated real-time opponent.
@@ -196,12 +198,24 @@ function Duel({
     onFinish(score, live ? bot.score : null)
   }, [done, bot, live, score, onFinish])
 
+  function nextItem() {
+    setPicked(null)
+    setFlash('')
+    setIdx((n) => n + 1)
+  }
+
   async function answer(i: number) {
+    if (picked !== null) return
     const it = items[idx]
     const ok = i === it.correctIndex
-    if (ok) setScore((s) => s + 1)
-    setFlash(ok ? 'Correct!' : 'Not that one.')
-    setIdx((n) => n + 1)
+    setPicked(i)
+    if (ok) {
+      setScore((s) => s + 1)
+      setFlash('✓ Correct!')
+      setTimeout(nextItem, 700)
+    } else {
+      setFlash('✗ Not that one. Tap “Why?” to see the steps, or keep going.')
+    }
     await recordPlay(studentId, it, ok, 'challenge')
     bump()
   }
@@ -235,12 +249,31 @@ function Duel({
             <MathText text={it.prompt} />
           </p>
           <div className="grid gap-2 sm:grid-cols-3">
-            {it.choices.map((c, i) => (
-              <Button key={`${idx}-${i}`} variant="secondary" className="py-4 text-xl" onClick={() => answer(i)}>
-                <MathText text={c} />
-              </Button>
-            ))}
+            {it.choices.map((c, i) => {
+              const answered = picked !== null
+              const isRight = answered && i === it.correctIndex
+              const isWrongPick = answered && i === picked && i !== it.correctIndex
+              return (
+                <Button
+                  key={`${idx}-${i}`}
+                  variant="secondary"
+                  className={`py-4 text-xl ${isRight ? '!border-emerald-600 !bg-emerald-50' : ''} ${isWrongPick ? '!border-amber-500 !bg-amber-50' : ''}`}
+                  aria-disabled={answered}
+                  onClick={() => answer(i)}
+                >
+                  {isRight && <span aria-label="correct">✓</span>}
+                  {isWrongPick && <span aria-label="your pick, not correct">✗</span>}
+                  <MathText text={c} />
+                </Button>
+              )
+            })}
           </div>
+          {picked !== null && picked !== it.correctIndex && (
+            <div className="mt-3 space-y-3">
+              <WhyPanel key={idx} steps={it.solution} answer={it.answerText} tag={it.mistakeTags[picked]} />
+              <Button onClick={nextItem}>{idx + 1 >= DUEL_LEN ? 'Finish' : 'Next question'} →</Button>
+            </div>
+          )}
         </>
       ) : (
         <p role="status" className="text-lg">
