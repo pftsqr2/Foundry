@@ -49,9 +49,9 @@ export function buildSession(skillId: string, stage: MasteryStage, option: Sessi
   return qs
 }
 
-/** Very slow start (30/26/22 s), then a gentle ramp down to a 7 s floor. */
+/** Slow start (18/16/14 s, slow enough to type but clearly moving), then a ramp down to an 8 s floor. */
 export function fallDurationMs(idx: number): number {
-  const slow = [30, 26, 22]
-  return (idx < slow.length ? slow[idx] : Math.max(7, 16 - (idx - slow.length))) * 1000
+  const slow = [18, 16, 14]
+  return (idx < slow.length ? slow[idx] : Math.max(8, 14 - (idx - slow.length))) * 1000
 }
 

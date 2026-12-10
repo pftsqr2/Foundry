@@ -32,8 +32,9 @@ describe('practice helpers', () => {
   })
 
   it('Falling Blocks starts very slow, then ramps gently to a floor', () => {
-    expect([0, 1, 2].map(fallDurationMs)).toEqual([30000, 26000, 22000])
-    expect(fallDurationMs(3)).toBe(16000)
-    expect(fallDurationMs(50)).toBe(7000)
+    expect([0, 1, 2].map(fallDurationMs)).toEqual([18000, 16000, 14000])
+    expect(fallDurationMs(3)).toBe(14000)
+    expect(fallDurationMs(9)).toBe(8000)
+    expect(fallDurationMs(50)).toBe(8000)
   })
 })

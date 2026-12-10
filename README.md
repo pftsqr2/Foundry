@@ -46,7 +46,7 @@ Sample CSVs are in `public/samples/` (also linked from the import screens).
     - Miss twice in a row: a **Quick warm-up** offer appears (2 easy items, +5 XP each).
     - **Bug Bank** tab: misses grouped by misconception, with **Review my 5 weak problems**.
     - Dashboard: weekly goal dots (3 days a week) and the Bug Bank card.
-    - Falling Blocks: slow start, 🛡 first-mistake shield, ⏸ Pause.
+    - Falling Blocks: blocks visibly fall; type the answer (keypad works); 3 easy → 4 medium → 3 hard; 🛡 first-mistake shield, ⏸ Pause; missed blocks get a step-by-step Why? at the end.
     - At Proficient and above, sets include an "Explain it simply" item. Afterwards you can send your own explanation, which appears for Ms. Rivera under **Teacher → Explanations**.
 
 ### Teacher
