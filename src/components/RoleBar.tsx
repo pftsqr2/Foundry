@@ -41,7 +41,7 @@ export function RoleBar() {
     <div className="border-b-2 border-dashed border-amber-500 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="region" aria-label="Prototype controls">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2">
         <span className="font-bold uppercase tracking-wide">Prototype</span>
-        <div role="group" aria-label="Role" className="flex overflow-hidden rounded-lg border border-amber-600">
+        <div role="group" aria-label="Role" className="flex overflow-hidden rounded-lg border border-amber-700">
           {ROLES.map((r) => (
             <button
               key={r.role}
@@ -51,7 +51,7 @@ export function RoleBar() {
                 setRole(r.role)
                 navigate(`/${r.role}`)
               }}
-              className={`tap px-3 font-semibold ${role === r.role ? 'bg-amber-600 text-white' : 'bg-white hover:bg-amber-100'}`}
+              className={`tap px-3 font-semibold ${role === r.role ? 'bg-amber-800 text-white' : 'bg-white hover:bg-amber-100'}`}
             >
               {r.label}
             </button>
@@ -60,7 +60,7 @@ export function RoleBar() {
         <label className="flex items-center gap-2">
           <span>Signed in as</span>
           <select
-            className="tap max-w-56 rounded-lg border border-amber-600 bg-white px-2"
+            className="tap max-w-56 rounded-lg border border-amber-700 bg-white px-2"
             value={userIds[role] ?? ''}
             onChange={(e) => {
               setUser(role, e.target.value)
@@ -79,10 +79,10 @@ export function RoleBar() {
             Clock: <strong>{formatDate(now())}</strong>
             {clockOffsetDays ? ` (+${clockOffsetDays}d)` : ''}
           </span>
-          <button type="button" className="tap rounded-lg border border-amber-600 bg-white px-2 hover:bg-amber-100" onClick={() => advanceClock(1)}>
+          <button type="button" className="tap rounded-lg border border-amber-700 bg-white px-2 hover:bg-amber-100" onClick={() => advanceClock(1)}>
             +1 day
           </button>
-          <button type="button" className="tap rounded-lg border border-amber-600 bg-white px-2 hover:bg-amber-100" onClick={() => advanceClock(30)}>
+          <button type="button" className="tap rounded-lg border border-amber-700 bg-white px-2 hover:bg-amber-100" onClick={() => advanceClock(30)}>
             +30 days
           </button>
           {clockOffsetDays !== 0 && (

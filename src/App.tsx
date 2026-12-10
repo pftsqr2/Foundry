@@ -4,6 +4,8 @@ import { RoleBar } from './components/RoleBar'
 import { Loading } from './components/ui'
 import type { Role } from './domain/types'
 import { AdminAnalytics, AdminImport, AdminPeople, AdminSettings } from './features/admin/AdminPages'
+import { ChallengesPage, ProfilePage, RankingsPage } from './features/challenges/Social'
+import { GameRoute, GamesHub } from './features/games/Games'
 import { ParentHome } from './features/parent/ParentHome'
 import { DiagnosticPage } from './features/student/DiagnosticPage'
 import { RosterUploadPage, SectionPage, TeacherHome, TeacherStudentPage } from './features/teacher/TeacherPages'
@@ -16,7 +18,11 @@ import { useSession } from './state/session'
 const NAV: Record<Role, { to: string; label: string }[]> = {
   student: [
     { to: '/student', label: 'Dashboard' },
+    { to: '/student/games', label: 'Games' },
+    { to: '/student/rankings', label: 'Rankings' },
+    { to: '/student/challenges', label: 'Challenges' },
     { to: '/student/diagnostic', label: 'Diagnostic' },
+    { to: '/student/profile', label: 'My profile' },
   ],
   teacher: [
     { to: '/teacher', label: 'My classes' },
@@ -86,6 +92,11 @@ export default function App() {
           <Route path="student/assignment/:skillId" element={<SkillPage context="assignment" />} />
           <Route path="student/retention/:skillId" element={<RetentionPage />} />
           <Route path="student/diagnostic" element={<DiagnosticPage />} />
+          <Route path="student/games" element={<GamesHub />} />
+          <Route path="student/games/:game" element={<GameRoute />} />
+          <Route path="student/rankings" element={<RankingsPage />} />
+          <Route path="student/challenges" element={<ChallengesPage />} />
+          <Route path="student/profile" element={<ProfilePage />} />
           <Route path="teacher" element={<TeacherHome />} />
           <Route path="teacher/section/:sectionId" element={<SectionPage />} />
           <Route path="teacher/student/:studentId" element={<TeacherStudentPage />} />

@@ -5,6 +5,8 @@ import { SKILLS, TOPICS, skillById } from '../../content/curriculum'
 import { isRetentionDue, levelForXp } from '../../engine/mastery'
 import { now } from '../../lib/clock'
 import { assignmentProgress, assignmentsForStudent, getStudentOverview, recommendNext, stageOf } from '../../services/learning'
+import { data } from '../../data'
+import { leaderboardFor } from '../../services/social'
 import { useSession } from '../../state/session'
 import { useLive } from '../../state/useLive'
 
@@ -14,7 +16,9 @@ export function StudentDashboard() {
     const o = await getStudentOverview(studentId)
     if (!o) return null
     const assignments = await assignmentsForStudent(o.student)
-    return { ...o, assignments }
+    const challenges = (await data.challenges.forStudent(studentId)).filter((c) => c.status === 'pending' && c.opponentId === studentId && c.challengerScore !== null)
+    const board = o.student.sectionIds.length ? await leaderboardFor(o.student, 'class', 'math') : null
+    return { ...o, assignments, challenges, board }
   }, [studentId])
 
   if (view === undefined) return <Loading />
@@ -66,6 +70,33 @@ export function StudentDashboard() {
           </ul>
         </Card>
       )}
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card title="Class ranking">
+          {view.board && !view.board.viewerHidden ? (
+            <p className="text-lg">
+              You’re <strong>#{(view.board.top.find((e) => e.isViewer) ?? view.board.viewer)?.rank ?? '–'}</strong> of {view.board.size} this week as <strong>{view.student.nickname}</strong>.
+            </p>
+          ) : (
+            <p>Rankings are hidden for you.</p>
+          )}
+          <Link to="/student/rankings" className="mt-2 inline-block font-semibold text-blue-800 underline">
+            See rankings
+          </Link>
+        </Card>
+        <Card title="Friend challenges">
+          <p className="text-lg">{view.challenges.length ? `${view.challenges.length} challenge(s) waiting for you!` : 'No challenges waiting.'}</p>
+          <Link to="/student/challenges" className="mt-2 inline-block font-semibold text-blue-800 underline">
+            {view.challenges.length ? 'Play now' : 'Challenge a classmate'}
+          </Link>
+        </Card>
+        <Card title="Mini-games">
+          <p className="text-lg">Falling Blocks, Spot the Mistake, Match & Translate.</p>
+          <Link to="/student/games" className="mt-2 inline-block font-semibold text-blue-800 underline">
+            Play a game
+          </Link>
+        </Card>
+      </div>
 
       <Card title="Assignments">
         {activeAssignments.length === 0 ? (

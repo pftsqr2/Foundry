@@ -36,3 +36,16 @@ Judgment calls made while building the prototype. Each one is easy to change lat
 - **Assignments** are complete when the student has N correct answers per skill after the assignment was created (N set by the teacher, default 5).
 - **Diagnostic:** the student picks topics; each skill gets one basic, one standard and one advanced question. Standard + advanced correct → Proficient; standard only (or basic + advanced) → Familiar; else Attempted. Diagnostic never grants Mastered, gives no XP, shows no worked solutions, and its placement acts as a floor.
 - **Error breakdown** groups answers by skill into correct first try / fixed on retry / missed retry / incorrect, and shows the most common "almost" reason.
+
+## Phase 3: Engagement
+
+- **Generic item adapter** (`src/engine/games/adapter.ts`) turns any `Question` into a 3-choice item (distractors are a sign flip and small number changes, checked to be non-equivalent), a Spot-the-Mistake item (one number in one solution step is changed; the fix is chosen from three versions of that step), or Match pairs (problem/phrase ↔ value/expression). New topics or hand-authored banks work in the games without game code changes.
+- **Falling Blocks** shows one block at a time (clearer on small screens and for screen readers). Fall time starts at 16 s and drops 1 s per block to a 7 s floor. **No-timer mode** is a checkbox, and it is on by default when the device asks for reduced motion.
+- **Game and challenge answers earn 50% XP** and count toward mastery evidence like practice does.
+- **Rankings metric:** XP earned in the last 7 days. Shared views show the top 5 plus the viewer's own row (with a gap), never a bottom list. Students who opt out are left out; real names never appear.
+- **Scope rules:** the class default (set by the teacher) wins when the school allows it; otherwise the school default. When the admin disables Global, it disappears from every picker and is never the default. Global includes only schools that allow it; independent-roster students are not ranked beyond their group.
+- **ELA subject filter** exists in rankings and returns empty results until ELA content ships.
+- **Friend challenges** are limited to students at the same school who both opted in. Questions come from a seed derived from the challenge id, so both players get the same set. **Live** opponents are simulated from the opponent's recent accuracy on that skill, answering every 2.5–7 s. **Beat the Score** stores the challenger's score; the opponent sees it on their dashboard and challenges page.
+- **Nicknames** come from a curated adjective + animal list. Students can pick from generated options at any time; a custom nickname is stored as pending until a teacher approves it.
+- **Accessibility pass:** axe-core (WCAG 2 A/AA rules) reports no violations on the main student, teacher, admin and parent pages. Stage badges, feedback and table errors always pair color with an icon or text; all tap targets are at least 44 px; there is a skip link and visible focus rings.
+- **Known gaps:** MathLive's on-screen keypad was checked in desktop Chromium only, not on a physical iPad or Chromebook. The JS bundle is large (MathLive + Compute Engine) and is not code-split yet.
