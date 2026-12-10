@@ -7,6 +7,7 @@ import type {
   Attempt,
   Challenge,
   ClassSection,
+  DuplicateFlag,
   FeatureFlags,
   InviteCode,
   Outcome,
@@ -234,7 +235,15 @@ export async function seedDemoData(data: DataLayer, t0: number): Promise<void> {
     ...student(i, null, ['sec-club'], rng, taken, t0),
     id: `stu-club-${i}`,
     ownerTeacherId: 'tch-okafor',
+    rankingOptIn: false,
+    challengeOptIn: false,
+    consent: { grantedBy: 'parent' as const, grantedAt: t0 - 30 * DAY_MS, scope: ['practice', 'progress_tracking'] },
   }))
+  // The club roster overlaps with the school directory: same school email as a Maplewood student.
+  clubStudents[1] = { ...clubStudents[1], firstName: students[10].firstName, lastName: students[10].lastName, schoolEmail: students[10].schoolEmail, studentId: students[10].studentId }
+  const duplicates: DuplicateFlag[] = [
+    { id: 'dup-1', teacherId: 'tch-okafor', rosterStudentId: clubStudents[1].id, existingStudentId: students[10].id, matchedBy: 'school_email', status: 'open' },
+  ]
 
   const lakeview: Student[] = Array.from({ length: 8 }, (_, k) => student(28 + k, OTHER_SCHOOL_ID, [], rng, taken, t0))
 
@@ -318,4 +327,5 @@ export async function seedDemoData(data: DataLayer, t0: number): Promise<void> {
   await data.progress.bulkPut(progress)
   await data.assignments.bulkPut(assignments)
   await data.challenges.bulkPut(challenges)
+  await data.duplicates.bulkPut(duplicates)
 }

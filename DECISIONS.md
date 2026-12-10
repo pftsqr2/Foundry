@@ -21,3 +21,18 @@ Judgment calls made while building the prototype. Each one is easy to change lat
 - **Session state** (role, signed-in demo user, clock offset) is a Zustand store persisted to IndexedDB through the data layer's key-value store. Domain data lives only in repositories.
 - **Dev clock** shifts the app clock by whole days (`+1 day`, `+30 days`). It is stored with the session and cleared by Reset.
 - **Seed data** is generated deterministically from a fixed seed; all names are fictional. A second fictional school (Lakeview Academy) exists only to populate Global rankings.
+
+## Phase 2: Teacher, admin & parent
+
+- **Import order** is teachers → sections → students. Students whose `section_id` is unknown are skipped with a reason (not silently created). Re-importing updates records matched by ID.
+- **Column mapping** is auto-detected from header names and aliases (e.g. "Student Number", "Email", "Class ID") and can be changed per column in the preview. Required: every listed column except `guardian_email`.
+- **Unused columns are dropped inside the parser**, so data like addresses or phone numbers never reaches storage or even the preview table. The preview lists them as "Ignored and not stored".
+- **Duplicate IDs/emails inside a file:** the first row wins, later rows are errors.
+- **Birth year is not in the roster CSV.** For imported students it is estimated from grade, and grade 7 or lower is flagged `under13` (school consent recorded). A real integration should take birth year from the SIS.
+- **Claim flow:** the teacher types (or, later, Google provides) their school email; we match the directory record and list sections whose `teacher_id` matches. Sections stay unassigned (`teacherId: null`) until claimed.
+- **Independent rosters** create a teacher-owned group with `schoolId: null`. Overlaps with school students (same school email, else same student ID) create a duplicate flag. **Merge** keeps the school record, adds it to the teacher's group, moves the copy's practice history, and deletes the copy. **Keep separate** just closes the flag.
+- **Invite codes:** 6 characters from an alphabet without look-alikes (no 0/O/1/I/L), single use, expire after 7 days. Teachers can create codes for their students; admins for any student in their school.
+- **Access rules** live in `services/school.ts`: teachers see students in sections they teach plus their own roster; parents only linked children; admins only their school. Views of student records write an audit-log entry (stub).
+- **Assignments** are complete when the student has N correct answers per skill after the assignment was created (N set by the teacher, default 5).
+- **Diagnostic:** the student picks topics; each skill gets one basic, one standard and one advanced question. Standard + advanced correct → Proficient; standard only (or basic + advanced) → Familiar; else Attempted. Diagnostic never grants Mastered, gives no XP, shows no worked solutions, and its placement acts as a floor.
+- **Error breakdown** groups answers by skill into correct first try / fixed on retry / missed retry / incorrect, and shows the most common "almost" reason.

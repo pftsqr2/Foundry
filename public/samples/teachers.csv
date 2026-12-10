@@ -1,0 +1,5 @@
+teacher_id,first_name,last_name,school_email,office_phone
+T-1004,Hollis,Grant,hgrant@maplewood.example.edu,555-0142
+T-1005,Marisol,Ybarra,mybarra@maplewood.example.edu,555-0177
+T-1006,Quentin,Ashby,not-an-email,555-0190
+T-1004,Hollis,Grant,hgrant2@maplewood.example.edu,555-0142

@@ -3,6 +3,10 @@ import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-r
 import { RoleBar } from './components/RoleBar'
 import { Loading } from './components/ui'
 import type { Role } from './domain/types'
+import { AdminAnalytics, AdminImport, AdminPeople, AdminSettings } from './features/admin/AdminPages'
+import { ParentHome } from './features/parent/ParentHome'
+import { DiagnosticPage } from './features/student/DiagnosticPage'
+import { RosterUploadPage, SectionPage, TeacherHome, TeacherStudentPage } from './features/teacher/TeacherPages'
 import { RetentionPage } from './features/student/RetentionPage'
 import { SkillPage } from './features/student/SkillPage'
 import { StudentDashboard } from './features/student/StudentDashboard'
@@ -10,9 +14,20 @@ import { ensureSeeded } from './services/demo'
 import { useSession } from './state/session'
 
 const NAV: Record<Role, { to: string; label: string }[]> = {
-  student: [{ to: '/student', label: 'Dashboard' }],
-  teacher: [{ to: '/teacher', label: 'My classes' }],
-  admin: [{ to: '/admin', label: 'School' }],
+  student: [
+    { to: '/student', label: 'Dashboard' },
+    { to: '/student/diagnostic', label: 'Diagnostic' },
+  ],
+  teacher: [
+    { to: '/teacher', label: 'My classes' },
+    { to: '/teacher/roster', label: 'Upload roster' },
+  ],
+  admin: [
+    { to: '/admin', label: 'Analytics' },
+    { to: '/admin/import', label: 'Import CSV' },
+    { to: '/admin/people', label: 'People & invites' },
+    { to: '/admin/settings', label: 'Settings' },
+  ],
   parent: [{ to: '/parent', label: 'My children' }],
 }
 
@@ -55,10 +70,6 @@ function Home() {
   return <Navigate to={`/${role}`} replace />
 }
 
-function Placeholder({ name }: { name: string }) {
-  return <p className="text-lg">{name} view is coming in the next phase.</p>
-}
-
 export default function App() {
   const [ready, setReady] = useState(false)
   useEffect(() => {
@@ -74,9 +85,16 @@ export default function App() {
           <Route path="student/skill/:skillId" element={<SkillPage />} />
           <Route path="student/assignment/:skillId" element={<SkillPage context="assignment" />} />
           <Route path="student/retention/:skillId" element={<RetentionPage />} />
-          <Route path="teacher/*" element={<Placeholder name="Teacher" />} />
-          <Route path="admin/*" element={<Placeholder name="Admin" />} />
-          <Route path="parent/*" element={<Placeholder name="Parent" />} />
+          <Route path="student/diagnostic" element={<DiagnosticPage />} />
+          <Route path="teacher" element={<TeacherHome />} />
+          <Route path="teacher/section/:sectionId" element={<SectionPage />} />
+          <Route path="teacher/student/:studentId" element={<TeacherStudentPage />} />
+          <Route path="teacher/roster" element={<RosterUploadPage />} />
+          <Route path="admin" element={<AdminAnalytics />} />
+          <Route path="admin/import" element={<AdminImport />} />
+          <Route path="admin/people" element={<AdminPeople />} />
+          <Route path="admin/settings" element={<AdminSettings />} />
+          <Route path="parent" element={<ParentHome />} />
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>

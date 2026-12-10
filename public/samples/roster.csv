@@ -1,0 +1,4 @@
+student_id,first_name,last_name,grade,school_email,section_id,guardian_name,guardian_email
+C-01,Linus,Harrow,10,linus.harrow@club.example.org,CLUB,Pat Harrow,
+C-02,Priya,Raman,10,priya.raman3@students.maplewood.example.edu,CLUB,Dev Raman,
+C-03,Odette,Vance,9,odette.vance@club.example.org,CLUB,Sol Vance,

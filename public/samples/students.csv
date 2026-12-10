@@ -1,0 +1,7 @@
+student_id,first_name,last_name,grade,school_email,section_id,guardian_name,guardian_email,home_address,home_phone
+S2001,Rowan,Pike,9,rowan.pike@students.maplewood.example.edu,GEO-P4,Ines Pike,ines.pike@example.com,14 Birch Lane,555-0101
+S2002,Tobias,Weller,10,tobias.weller@students.maplewood.example.edu,GEO-P4,Abel Weller,,9 Cedar Ct,555-0102
+S2003,Wren,Castillo,9,wren.castillo@students.maplewood.example.edu,ALG1-P6,Luz Castillo,luz.castillo@example.com,2 Pine Rd,555-0103
+S2004,,Marsh,15,bad-email,ALG1-P6,Jo Marsh,,7 Oak St,555-0104
+S2001,Rowan,Pike,9,rowan.pike2@students.maplewood.example.edu,GEO-P4,Ines Pike,,14 Birch Lane,555-0101
+S2005,Nell,Fairbanks,11,nell.fairbanks@students.maplewood.example.edu,NOPE-P9,Ada Fairbanks,,3 Elm St,555-0105
