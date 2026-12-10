@@ -593,7 +593,7 @@ export function RosterUploadPage() {
       <Card>
         <CsvImporter
           kind="students"
-          sampleHref="/samples/roster.csv"
+          sampleHref={`${import.meta.env.BASE_URL}samples/roster.csv`}
           importLabel="Create group"
           onImport={async (rows) => {
             const r = await importTeacherRoster(teacher.id, rows, course.trim() || 'My Math Group')

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
 import { RoleBar } from './components/RoleBar'
 import { Loading } from './components/ui'
 import type { Role } from './domain/types'
@@ -80,6 +80,9 @@ function Home() {
   return <Navigate to={`/${role}`} replace />
 }
 
+/** Hash routing for static hosting under any subpath (e.g. the shared preview build). */
+const Router = import.meta.env.VITE_HASH_ROUTER === '1' ? HashRouter : BrowserRouter
+
 export default function App() {
   const [ready, setReady] = useState(false)
   useEffect(() => {
@@ -87,7 +90,7 @@ export default function App() {
   }, [])
   if (!ready) return <Loading />
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<Home />} />
@@ -115,6 +118,6 @@ export default function App() {
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>
-    </BrowserRouter>
+    </Router>
   )
 }

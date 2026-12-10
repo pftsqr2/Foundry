@@ -50,7 +50,7 @@ export function CsvImporter({
         >
           Download template
         </a>
-        <a className="text-blue-800 underline" href={sampleHref ?? `/samples/${kind}.csv`} download>
+        <a className="text-blue-800 underline" href={sampleHref ?? `${import.meta.env.BASE_URL}samples/${kind}.csv`} download>
           Sample file
         </a>
       </div>

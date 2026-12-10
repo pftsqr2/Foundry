@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build:static": "tsc -b && VITE_HASH_ROUTER=1 vite build --base ./ --outDir dist-static",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

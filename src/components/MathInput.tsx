@@ -1,7 +1,7 @@
 import { MathfieldElement } from 'mathlive'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
-MathfieldElement.fontsDirectory = '/mathlive-fonts/'
+MathfieldElement.fontsDirectory = `${import.meta.env.BASE_URL}mathlive-fonts/`
 MathfieldElement.soundsDirectory = null
 
 /**
