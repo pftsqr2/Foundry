@@ -4,6 +4,23 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 MathfieldElement.fontsDirectory = '/mathlive-fonts/'
 MathfieldElement.soundsDirectory = null
 
+/**
+ * Keeps the answer area (input + Submit) above the on-screen keypad.
+ * The keypad is fixed to the bottom of the viewport, so we pad the page by its
+ * height and scroll the active answer area into the space that is left.
+ */
+function keepAnswerAreaVisible(anchor: Element | null) {
+  const kb = window.mathVirtualKeyboard
+  const h = kb.visible ? kb.boundingRect.height : 0
+  document.body.style.paddingBottom = h ? `${h + 16}px` : ''
+  if (!h || !anchor) return
+  const area = anchor.closest('[data-answer-area]') ?? anchor
+  const r = area.getBoundingClientRect()
+  const limit = window.innerHeight - h - 12
+  if (r.bottom > limit) window.scrollBy({ top: r.bottom - limit, behavior: 'auto' })
+  else if (r.top < 0) window.scrollBy({ top: r.top - 12, behavior: 'auto' })
+}
+
 interface Props {
   value: string
   onChange(latex: string): void
@@ -58,7 +75,14 @@ export function MathInput({ value, onChange, onSubmit, label, disabled, autoFocu
       mf.disabled = !!disabledRef.current
     })
     if (autoFocus) setTimeout(() => mf.focus(), 50)
+    const onGeometry = () => {
+      if (mf.isConnected && (document.activeElement === mf || mf.contains(document.activeElement))) keepAnswerAreaVisible(mf)
+      else if (!window.mathVirtualKeyboard.visible) document.body.style.paddingBottom = ''
+    }
+    window.mathVirtualKeyboard.addEventListener('geometrychange', onGeometry)
     return () => {
+      window.mathVirtualKeyboard.removeEventListener('geometrychange', onGeometry)
+      document.body.style.paddingBottom = ''
       mf.remove()
       mfRef.current = null
     }
@@ -86,6 +110,7 @@ export function MathInput({ value, onChange, onSubmit, label, disabled, autoFocu
     const kb = window.mathVirtualKeyboard
     if (kb.visible) kb.hide()
     else kb.show()
+    requestAnimationFrame(() => keepAnswerAreaVisible(mf))
   }
 
   return (

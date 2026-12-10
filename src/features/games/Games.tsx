@@ -9,6 +9,7 @@ import { createRng, randomSeed } from '../../engine/generators/core'
 import { generateQuestion } from '../../engine/generators/registry'
 import { tiersForStage } from '../../engine/mastery'
 import { recordPlay } from '../../services/games'
+import { fallDurationMs } from '../../services/practice'
 import { getStudentOverview, stageOf } from '../../services/learning'
 import { useSession } from '../../state/session'
 import { useLive } from '../../state/useLive'
@@ -107,7 +108,6 @@ function GameOver({ score, total, xp, onAgain }: { score: number; total: number;
 
 const FALL_ITEMS = 10
 const AREA = 340
-
 export function FallingBlocks() {
   const { skillId, studentId, tiers } = useGameSetup()
   const ready = tiers !== null
@@ -126,16 +126,33 @@ export function FallingBlocks() {
   const [score, setScore] = useState(0)
   const [xp, setXp] = useState(0)
   const [flash, setFlash] = useState<string | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [combo, setCombo] = useState(0)
+  const [bestCombo, setBestCombo] = useState(0)
+  const [shield, setShield] = useState(true)
   const lock = useRef(false)
 
   const item = items[idx]
-  const duration = Math.max(7, 16 - idx) * 1000 // gradual pacing: each block falls a bit faster
+  const duration = fallDurationMs(idx)
 
   async function resolve(correct: boolean, text: string) {
     if (lock.current || !item) return
     lock.current = true
-    setFlash(text)
-    if (correct) setScore((s) => s + 1)
+    if (correct) {
+      setScore((s) => s + 1)
+      setCombo((c) => {
+        setBestCombo((b) => Math.max(b, c + 1))
+        return c + 1
+      })
+      setFlash(text)
+    } else if (shield) {
+      // First mistake: the shield absorbs it and the combo survives.
+      setShield(false)
+      setFlash(`🛡 Shield used. Your combo is safe. ${text}`)
+    } else {
+      setCombo(0)
+      setFlash(text)
+    }
     const res = await recordPlay(studentId, item, correct)
     setXp((x) => x + res.attempt.xp)
     bump()
@@ -148,7 +165,7 @@ export function FallingBlocks() {
   }
 
   useEffect(() => {
-    if (!started || !timed || !item || flash) return
+    if (!started || !timed || !item || flash || paused) return
     let raf = 0
     let last = performance.now()
     const tick = (t: number) => {
@@ -167,7 +184,7 @@ export function FallingBlocks() {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, timed, idx, flash])
+  }, [started, timed, idx, flash, paused])
 
   if (!tiers) return <Loading />
   const restart = () => {
@@ -176,6 +193,10 @@ export function FallingBlocks() {
     setY(0)
     setScore(0)
     setXp(0)
+    setCombo(0)
+    setBestCombo(0)
+    setShield(true)
+    setPaused(false)
     setStarted(false)
   }
 
@@ -183,7 +204,7 @@ export function FallingBlocks() {
     <GameFrame title="Falling Blocks" skillId={skillId}>
       {!started ? (
         <Card>
-          <p className="mb-3 text-lg">{FALL_ITEMS} blocks. Tap the right answer before the block lands. Blocks speed up gently as you go.</p>
+          <p className="mb-3 text-lg">{FALL_ITEMS} blocks. Tap the right answer before the block lands. The first three fall very slowly, then they speed up gently. Your first mistake is covered by a shield, and you can pause any time.</p>
           <label className="tap mb-4 flex items-center gap-3">
             <input type="checkbox" className="h-6 w-6" checked={!timed} onChange={(e) => setTimed(!e.target.checked)} />
             <span>
@@ -201,15 +222,21 @@ export function FallingBlocks() {
               Block {idx + 1} of {FALL_ITEMS}
             </span>
             <span>
-              Score {score} · +{xp} XP {timed ? '' : '· no timer'}
+              Score {score} · Combo {combo} (best {bestCombo})
+              {shield && <span title="First mistake is free"> · 🛡</span>} · +{xp} XP {timed ? '' : '· no timer'}
             </span>
           </div>
+          {timed && (
+            <Button variant="secondary" className="mb-2" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
+              {paused ? '▶ Resume' : '⏸ Pause'}
+            </Button>
+          )}
           <div className="relative overflow-hidden rounded-xl border-2 border-slate-300 bg-gradient-to-b from-sky-50 to-white" style={{ height: AREA }}>
             <div
               className="absolute left-1/2 w-72 max-w-[90%] -translate-x-1/2 rounded-xl border-2 border-blue-700 bg-blue-100 p-3 text-center text-xl shadow"
               style={{ top: timed ? y * (AREA - 90) : AREA / 2 - 45 }}
             >
-              <MathText text={item.prompt.replace(/^[^$"]*?:\s*/, '')} />
+              {paused ? <span>Paused</span> : <MathText text={item.prompt.replace(/^[^$"]*?:\s*/, '')} />}
             </div>
             <div className="absolute inset-x-0 bottom-0 h-2 bg-amber-400" aria-hidden="true" />
           </div>
@@ -223,7 +250,7 @@ export function FallingBlocks() {
                 key={i}
                 variant="secondary"
                 className="py-4 text-xl"
-                disabled={!!flash}
+                disabled={!!flash || paused}
                 onClick={() => resolve(i === item.correctIndex, i === item.correctIndex ? 'Correct!' : 'Not that one. Keep going!')}
               >
                 <MathText text={c} />
@@ -423,7 +450,7 @@ export function MatchTranslate() {
   const finished = pairs.length > 0 && matched.length === pairs.length
   const cls = (state: 'idle' | 'selected' | 'done' | 'wrong') =>
     `tap w-full rounded-xl border-2 px-3 py-3 text-left text-lg ${
-      state === 'done' ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : state === 'selected' ? 'border-blue-700 bg-blue-50' : state === 'wrong' ? 'border-red-600 bg-red-50' : 'border-slate-300 bg-white hover:bg-slate-50'
+      state === 'done' ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : state === 'selected' ? 'border-blue-700 bg-blue-50' : state === 'wrong' ? 'border-amber-500 bg-amber-50' : 'border-slate-300 bg-white hover:bg-slate-50'
     }`
 
   return (

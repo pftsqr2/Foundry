@@ -9,6 +9,7 @@ import { data } from '../../data'
 import { leaderboardFor } from '../../services/social'
 import { useSession } from '../../state/session'
 import { useLive } from '../../state/useLive'
+import { BugBankCard, WeeklyGoalCard } from './BugBank'
 
 export function StudentDashboard() {
   const studentId = useSession((s) => s.userIds.student) ?? ''
@@ -70,6 +71,11 @@ export function StudentDashboard() {
           </ul>
         </Card>
       )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <WeeklyGoalCard studentId={studentId} />
+        <BugBankCard studentId={studentId} />
+      </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card title="Class ranking">

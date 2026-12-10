@@ -27,7 +27,7 @@ export function isCorrectOutcome(o: Outcome): boolean {
 export function xpFor(tier: Tier, outcome: Outcome, context: AttemptContext = 'practice'): number {
   if (context === 'diagnostic' && !DIAGNOSTIC_AWARDS_XP) return 0
   const base = XP_BY_TIER[tier]
-  let xp = outcome === 'correct' ? base : outcome === 'almost_retry_correct' ? base * ALMOST_RETRY_XP_SHARE : 0
+  let xp: number = outcome === 'correct' ? base : outcome === 'almost_retry_correct' ? base * ALMOST_RETRY_XP_SHARE : 0
   if (context === 'game' || context === 'challenge') xp *= GAME_XP_SHARE
   return Math.round(xp)
 }
@@ -84,6 +84,7 @@ export function stageFromEvidence(xp: number, attempts: Attempt[]): MasteryStage
   ).length
   const advanced = correct.filter((a) => a.tier === 'advanced').length
   const conceptual = correct.filter((a) => a.tier === 'conceptual').length
+  const explain = correct.filter((a) => a.itemKind === 'explain').length
   const R = MASTERY_RULES
 
   const familiar = xp >= R.familiar.minXp && correct.length >= R.familiar.minCorrect
@@ -92,7 +93,8 @@ export function stageFromEvidence(xp: number, attempts: Attempt[]): MasteryStage
     proficient &&
     xp >= R.mastered.minXp &&
     advanced >= R.mastered.correctAdvanced &&
-    conceptual >= R.mastered.correctConceptual
+    conceptual >= R.mastered.correctConceptual &&
+    explain >= R.mastered.correctExplain
 
   if (mastered) return 'mastered'
   if (proficient) return 'proficient'

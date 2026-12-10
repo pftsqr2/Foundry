@@ -1,4 +1,5 @@
 import type { ReferenceCard, Skill, Subject, Topic } from '../domain/types'
+import { CARD_EXTRA, SKILL_EXTRA } from './conceptCuts'
 
 export const TOPICS: Topic[] = [
   { id: 'multiplication', subject: 'math', name: 'Multiplication', order: 1 },
@@ -17,6 +18,7 @@ const s = (id: string, topicId: string, name: string, description: string, order
   name,
   description,
   order,
+  ...SKILL_EXTRA[id],
 })
 
 export const SKILLS: Skill[] = [
@@ -48,10 +50,11 @@ export function skillsForSubject(subject: Subject): Skill[] {
   return SKILLS.filter((k) => k.subject === subject).sort((a, b) => a.order - b.order)
 }
 
-const card = (skillId: string, c: Omit<ReferenceCard, 'id' | 'skillId' | 'subject'>): ReferenceCard => ({
+const card = (skillId: string, c: Omit<ReferenceCard, 'id' | 'skillId' | 'subject' | 'whyItMatters' | 'watchOut' | 'compare'>): ReferenceCard => ({
   id: `card-${skillId}`,
   skillId,
   subject: 'math',
+  ...CARD_EXTRA[skillId],
   ...c,
 })
 

@@ -149,6 +149,12 @@ export interface Skill {
   name: string
   description: string
   order: number
+  /** Skills to draw easier "warm-up" items from in the recovery loop. */
+  prerequisites: string[]
+  /** Hint ladder step 1: where to start. */
+  hintStart: string
+  /** Hint ladder step 2: the concept or sign to watch. */
+  hintConcept: string
 }
 
 export interface WorkedExample {
@@ -161,8 +167,15 @@ export interface ReferenceCard {
   id: string
   skillId: string
   subject: Subject
-  vocabulary: { term: string; meaning: string }[]
+  /** One line linking the skill to high-school algebra or real life (teacher-editable). */
+  whyItMatters: string
+  /** One-sentence rule for the 15-second concept cut. */
   coreRule: string
+  /** Short watch-out shown with a warning mark. */
+  watchOut: string
+  /** Correct work next to the common mistake. */
+  compare: { correct: string; mistake: string; note: string }
+  vocabulary: { term: string; meaning: string }[]
   examples: [WorkedExample, WorkedExample]
   pitfall: string
 }
@@ -201,7 +214,65 @@ export interface Question {
   /** Worked solution, each step is LaTeX. */
   solution: string[]
   hint?: string
+  /** Optional per-question hint ladder; otherwise built from the skill. */
+  hints?: [string, string, string]
+  /** Predicted wrong answers tagged with the misconception they reveal. */
+  mistakes?: { latex: string; tag: MisconceptionTag }[]
+  /** 'explain': an "explain it to a 5-year-old" item. */
+  itemKind?: 'explain'
   stimulus?: Stimulus
+}
+
+export type MisconceptionTag =
+  | 'sign_error'
+  | 'sign_distribution'
+  | 'partial_distribution'
+  | 'sign_rule_product'
+  | 'subtract_negative'
+  | 'unsimplified_fraction'
+  | 'add_denominators'
+  | 'reciprocal_wrong'
+  | 'like_terms'
+  | 'combine_unlike'
+  | 'gcf_not_pulled'
+  | 'not_factored'
+  | 'factor_signs'
+  | 'decimal_place'
+  | 'partial_product'
+  | 'inverse_operation'
+  | 'wrong_variable'
+  | 'order_less_than'
+  | 'other'
+
+/** A missed or "almost" problem kept for later review. */
+export interface BugBankEntry {
+  id: string
+  studentId: string
+  skillId: string
+  subject: Subject
+  tag: MisconceptionTag
+  question: Question
+  studentAnswer: string
+  at: number
+  resolved: boolean
+  reviewCount: number
+}
+
+/** Free-text "explain it to a 5-year-old" answer for teacher review (AI grading hook later). */
+export interface Explanation {
+  id: string
+  studentId: string
+  skillId: string
+  subject: Subject
+  prompt: string
+  text: string
+  at: number
+  status: 'new' | 'reviewed'
+  teacherRating: 'clear' | 'needs_work' | null
+  teacherNote: string | null
+  /** Filled by an automatic grader once one is connected. */
+  autoScore: number | null
+  autoFeedback: string | null
 }
 
 export interface Attempt {
@@ -216,6 +287,13 @@ export interface Attempt {
   xp: number
   context: AttemptContext
   at: number
+  /** Hint-ladder steps opened before answering (0-3). */
+  hintsUsed?: number
+  /** Extra XP on top of the base (solo solve, recovery warm-up). */
+  bonusXp?: number
+  misconception?: MisconceptionTag | null
+  itemKind?: 'explain'
+  recovery?: boolean
 }
 
 export interface RetentionRecord {

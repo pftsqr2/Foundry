@@ -6,6 +6,8 @@ import type { Role } from './domain/types'
 import { AdminAnalytics, AdminImport, AdminPeople, AdminSettings } from './features/admin/AdminPages'
 import { ChallengesPage, ProfilePage, RankingsPage } from './features/challenges/Social'
 import { GameRoute, GamesHub } from './features/games/Games'
+import { BugBankPage } from './features/student/BugBank'
+import { ExplanationsPage } from './features/teacher/Explanations'
 import { ParentHome } from './features/parent/ParentHome'
 import { DiagnosticPage } from './features/student/DiagnosticPage'
 import { RosterUploadPage, SectionPage, TeacherHome, TeacherStudentPage } from './features/teacher/TeacherPages'
@@ -18,6 +20,7 @@ import { useSession } from './state/session'
 const NAV: Record<Role, { to: string; label: string }[]> = {
   student: [
     { to: '/student', label: 'Dashboard' },
+    { to: '/student/bugs', label: 'Bug Bank' },
     { to: '/student/games', label: 'Games' },
     { to: '/student/rankings', label: 'Rankings' },
     { to: '/student/challenges', label: 'Challenges' },
@@ -26,6 +29,7 @@ const NAV: Record<Role, { to: string; label: string }[]> = {
   ],
   teacher: [
     { to: '/teacher', label: 'My classes' },
+    { to: '/teacher/explanations', label: 'Explanations' },
     { to: '/teacher/roster', label: 'Upload roster' },
   ],
   admin: [
@@ -92,6 +96,7 @@ export default function App() {
           <Route path="student/assignment/:skillId" element={<SkillPage context="assignment" />} />
           <Route path="student/retention/:skillId" element={<RetentionPage />} />
           <Route path="student/diagnostic" element={<DiagnosticPage />} />
+          <Route path="student/bugs" element={<BugBankPage />} />
           <Route path="student/games" element={<GamesHub />} />
           <Route path="student/games/:game" element={<GameRoute />} />
           <Route path="student/rankings" element={<RankingsPage />} />
@@ -100,6 +105,7 @@ export default function App() {
           <Route path="teacher" element={<TeacherHome />} />
           <Route path="teacher/section/:sectionId" element={<SectionPage />} />
           <Route path="teacher/student/:studentId" element={<TeacherStudentPage />} />
+          <Route path="teacher/explanations" element={<ExplanationsPage />} />
           <Route path="teacher/roster" element={<RosterUploadPage />} />
           <Route path="admin" element={<AdminAnalytics />} />
           <Route path="admin/import" element={<AdminImport />} />

@@ -5,6 +5,7 @@ import type {
   Assignment,
   Attempt,
   AttemptContext,
+  MisconceptionTag,
   MasteryStage,
   Outcome,
   Question,
@@ -22,7 +23,9 @@ import {
   stageRank,
   xpFor,
 } from '../engine/mastery'
+import { RECOVERY_BONUS_XP, SOLO_BONUS_XP } from '../config/learning'
 import { now } from '../lib/clock'
+import { addToBugBank, reviewBugEntry } from './bugBank'
 import { uid } from '../lib/id'
 
 export interface StudentOverview {
@@ -90,6 +93,7 @@ export function recommendNext(progress: Map<string, SkillProgress>, assignments:
 }
 
 export interface AnswerResult {
+  soloBonus: boolean
   attempt: Attempt
   progress: SkillProgress
   stageUp: boolean
@@ -107,10 +111,16 @@ export function outcomeFor(first: 'correct' | 'almost' | 'incorrect', retryCorre
 /** Records a graded answer, updates XP and mastery. */
 export async function recordAnswer(input: {
   studentId: string
-  question: Pick<Question, 'id' | 'skillId' | 'subject' | 'tier'>
+  question: Pick<Question, 'id' | 'skillId' | 'subject' | 'tier'> & Partial<Question>
   outcome: Outcome
   almostReason?: AlmostReason | null
   context: AttemptContext
+  hintsUsed?: number
+  misconception?: MisconceptionTag | null
+  studentAnswer?: string
+  recovery?: boolean
+  /** Set when replaying a Bug Bank item. */
+  bugEntryId?: string
 }): Promise<AnswerResult> {
   const t = now()
   const { studentId, question } = input
@@ -125,17 +135,30 @@ export async function recordAnswer(input: {
     tier: question.tier,
     outcome: input.outcome,
     almostReason: input.almostReason ?? null,
-    xp: xpFor(question.tier, input.outcome, input.context),
+    xp: 0,
     context: input.context,
     at: t,
+    hintsUsed: input.hintsUsed ?? 0,
+    misconception: input.misconception ?? null,
+    ...(question.itemKind ? { itemKind: question.itemKind } : {}),
+    ...(input.recovery ? { recovery: true } : {}),
   }
+  const base = xpFor(question.tier, input.outcome, input.context)
+  const solo = input.outcome === 'correct' && (input.hintsUsed ?? 0) === 0 && (input.context === 'practice' || input.context === 'assignment') && !input.recovery
+  const bonus = solo ? SOLO_BONUS_XP : input.recovery && input.outcome === 'correct' ? RECOVERY_BONUS_XP : 0
+  attempt.xp = base + bonus
+  attempt.bonusXp = bonus
   await data.attempts.put(attempt)
   const current = allProgress.find((p) => p.skillId === question.skillId) ?? newProgress(studentId, question.skillId, question.subject, t)
   const skillAttempts = (await data.attempts.forSkill(studentId, question.skillId)).filter((a) => a.context !== 'diagnostic')
   const res = applyAttempt(current, attempt, skillAttempts, t)
   await data.progress.put(res.progress)
+  if (input.bugEntryId) await reviewBugEntry(input.bugEntryId, isCorrectOutcome(input.outcome))
+  else if (input.outcome !== 'correct' && BUG_BANK_CONTEXTS.includes(input.context) && isFullQuestion(question))
+    await addToBugBank(studentId, question, input.misconception ?? 'other', input.studentAnswer ?? '', t)
   const totalAfter = allProgress.filter((p) => p.skillId !== question.skillId).reduce((s, p) => s + p.xp, 0) + res.progress.xp
   return {
+    soloBonus: solo,
     attempt,
     progress: res.progress,
     stageUp: res.stageUp,
@@ -174,4 +197,10 @@ export async function completeRetention(studentId: string, skillId: string, corr
 export async function assignmentsForStudent(student: Student): Promise<Assignment[]> {
   if (!student.sectionIds.length) return []
   return data.assignments.bySections(student.sectionIds)
+}
+
+const BUG_BANK_CONTEXTS: AttemptContext[] = ['practice', 'assignment', 'retention']
+
+function isFullQuestion(q: Partial<Question>): q is Question {
+  return !!q.prompt && !!q.answer && !!q.solution
 }

@@ -1,3 +1,4 @@
+import { EXPLAIN_ITEMS } from '../../content/explain'
 import type { Question, Tier } from '../../domain/types'
 import {
   choiceQ,
@@ -24,9 +25,22 @@ function source(skillId: string, gen: Gen): QuestionSource {
   return { skillId, subject: 'math', tiers: ALL, next: gen }
 }
 
+/** Conceptual items: example/non-example and "why" questions, half of them "explain it to a 5-year-old". */
 function conceptual(skillId: string, items: ChoiceItem[]) {
-  return (rng: Rng) => choiceQ(skillId, 'conceptual', rng.pick(items), rng)
+  return (rng: Rng) => {
+    const explain = EXPLAIN_ITEMS[skillId]
+    if (explain && rng.next() < 0.5) return choiceQ(skillId, 'conceptual', explain, rng, 'explain')
+    return choiceQ(skillId, 'conceptual', rng.pick(items), rng)
+  }
 }
+
+export function explainQuestion(skillId: string, rng: Rng): Question | null {
+  const item = EXPLAIN_ITEMS[skillId]
+  return item ? choiceQ(skillId, 'conceptual', item, rng, 'explain') : null
+}
+
+/** Short real-life wording is mixed in with symbol-only problems (kept to one sentence for ELL readers). */
+const WORDY = 0.3
 
 // ---------------------------------------------------------------- Multiplication
 
@@ -69,10 +83,10 @@ const mulWhole = source('mul-whole', (tier, rng) => {
     return mathQ(
       id,
       tier,
-      `Multiply: $${a}\\times${b}$`,
+      rng.next() < WORDY ? `A theater has ${b} rows with ${a} seats in each row. How many seats are there?` : `Multiply: $${a}\\times${b}$`,
       String(a * b),
       [`Break apart: $${a}=${t}+${o}$`, `$${t}\\times${b}=${t * b}$ and $${o}\\times${b}=${o * b}$`, `Add: $${t * b}+${o * b}=${a * b}$`],
-      { format: 'numeric' },
+      { format: 'numeric', mistakes: [{ latex: String(t * b + o), tag: 'partial_product' }] },
     )
   }
   const a = rng.int(12, 49)
@@ -85,7 +99,7 @@ const mulWhole = source('mul-whole', (tier, rng) => {
     `Multiply: $${a}\\times${b}$`,
     String(a * b),
     [`Break apart: $${b}=${t}+${o}$`, `$${a}\\times${t}=${a * t}$ and $${a}\\times${o}=${a * o}$`, `Add: $${a * t}+${a * o}=${a * b}$`],
-    { format: 'numeric' },
+    { format: 'numeric', mistakes: [{ latex: String(a * t + o), tag: 'partial_product' }] },
   )
 })
 
@@ -123,17 +137,18 @@ const mulDecimal = source('mul-decimal', (tier, rng) => {
   const places = (aStr.split('.')[1]?.length ?? 0) + (bStr.split('.')[1]?.length ?? 0)
   const whole = Math.round(a * 10 ** (aStr.split('.')[1]?.length ?? 0)) * Math.round(b * 10 ** (bStr.split('.')[1]?.length ?? 0))
   const ans = dec(a * b)
+  const wordy = tier === 'standard' && rng.next() < WORDY
   return mathQ(
     id,
     tier,
-    `Multiply: $${aStr}\\times${bStr}$`,
+    wordy ? `One snack costs ${aStr} dollars. How many dollars do ${bStr} snacks cost?` : `Multiply: $${aStr}\\times${bStr}$`,
     ans,
     [
       `Ignore the decimal points: $${aStr.replace('.', '')}\\times${bStr.replace('.', '')}=${whole}$`,
       `Count decimal places in the factors: ${places}`,
       `Place the point: $${ans}$`,
     ],
-    { format: 'numeric' },
+    { format: 'numeric', mistakes: [{ latex: dec(a * b * 10), tag: 'decimal_place' }, { latex: dec((a * b) / 10, 6), tag: 'decimal_place' }] },
   )
 })
 
@@ -229,7 +244,14 @@ const fracAddSub = source('frac-addsub', (tier, rng) => {
     `$${rawFrac(A, l)}${op}${rawFrac(C, l)}=${rawFrac(num, l)}$`,
   ]
   if (ans !== rawFrac(num, l)) steps.push(`Simplify: $${ans}$`)
-  return mathQ(id, tier, `Find and simplify: $${rawFrac(a, b)}${op}${rawFrac(c, d)}$`, ans, steps, { form: 'simplified' })
+  const wordy = tier === 'basic' && op === '+' && rng.next() < WORDY
+  const prompt = wordy
+    ? `You ate $${rawFrac(a, b)}$ of a pizza and a friend ate $${rawFrac(c, d)}$. What fraction of the pizza was eaten? Simplify.`
+    : `Find and simplify: $${rawFrac(a, b)}${op}${rawFrac(c, d)}$`
+  return mathQ(id, tier, prompt, ans, steps, {
+    form: 'simplified',
+    mistakes: [{ latex: fracTex(op === '+' ? a + c : a - c, b + d), tag: 'add_denominators' }],
+  })
 })
 
 const fracMulConcept = conceptual('frac-muldiv', [
@@ -276,7 +298,7 @@ const fracMulDiv = source('frac-muldiv', (tier, rng) => {
     `Divide and simplify: $${rawFrac(a, b)}\\div${rawFrac(c, d)}$`,
     ans,
     [`Multiply by the reciprocal: $${rawFrac(a, b)}\\times${rawFrac(d, c)}$`, `$=${rawFrac(a * d, b * c)}$`, `Simplify: $${ans}$`],
-    { form: 'simplified' },
+    { form: 'simplified', mistakes: [{ latex: fracTex(b * c, a * d), tag: 'reciprocal_wrong' }, { latex: fracTex(a * c, b * d), tag: 'reciprocal_wrong' }] },
   )
 })
 
@@ -303,7 +325,8 @@ const negAddSub = source('neg-addsub', (tier, rng) => {
   if (tier === 'basic') {
     const a = -rng.int(1, 12)
     const b = rng.int(1, 12)
-    return mathQ(id, tier, `Find: $${a}+${b}$`, String(a + b), [`Start at ${a}, move ${b} right: $${a + b}$`], { format: 'numeric' })
+    const prompt = rng.next() < WORDY ? `At 6 a.m. it was $${a}$°C. By noon it was ${b}° warmer. What was the temperature at noon?` : `Find: $${a}+${b}$`
+    return mathQ(id, tier, prompt, String(a + b), [`Start at ${a}, move ${b} right: $${a + b}$`], { format: 'numeric' })
   }
   if (tier === 'standard') {
     const a = nonZero(rng, -15, 15)
@@ -314,7 +337,7 @@ const negAddSub = source('neg-addsub', (tier, rng) => {
       `Find: $${a}-${p(b)}$`,
       String(a - b),
       [`Subtracting a negative means adding: $${a}-${p(b)}=${a}+${-b}$`, `$=${a - b}$`],
-      { format: 'numeric' },
+      { format: 'numeric', mistakes: [{ latex: String(a + b), tag: 'subtract_negative' }] },
     )
   }
   const a = nonZero(rng, -20, 20)
@@ -434,7 +457,7 @@ const simpLike = source('simp-like', (tier, rng) => {
       `Simplify: $${joinTerms([coef(a, v), String(b), coef(c, v), String(d)])}$`,
       ans,
       [`Group like terms: $(${joinTerms([coef(a, v), coef(c, v)])})+(${joinTerms([String(b), String(d)])})$`, `$=${ans}$`],
-      { form: 'simplified' },
+      { form: 'simplified', mistakes: a + b + c + d !== 0 ? [{ latex: coef(a + b + c + d, v), tag: 'combine_unlike' }] : [] },
     )
   }
   const a = nonZero(rng, -6, 6)
@@ -477,7 +500,10 @@ const simpDist = source('simp-distribute', (tier, rng) => {
   const b = nonZero(rng, -9, 9)
   if (tier === 'basic') {
     const ans = linear(a, a * b)
-    return mathQ(id, tier, `Expand: $${a}(${linear(1, b)})$`, ans, [`$${a}\\cdot x+${a}\\cdot${p(b)}=${ans}$`], { form: 'simplified' })
+    return mathQ(id, tier, `Expand: $${a}(${linear(1, b)})$`, ans, [`$${a}\\cdot x+${a}\\cdot${p(b)}=${ans}$`], {
+      form: 'simplified',
+      mistakes: [{ latex: linear(a, b), tag: 'partial_distribution' }],
+    })
   }
   if (tier === 'standard') {
     let c = nonZero(rng, -6, 6)
@@ -502,7 +528,7 @@ const simpDist = source('simp-distribute', (tier, rng) => {
     `Simplify: $${a}(${linear(1, b)})-${c}(${linear(1, d)})$`,
     ans,
     [`Distribute (watch the sign): $${linear(a, a * b)}${joinTerms(['', coef(-c, 'x'), String(-c * d)])}$`, `Combine like terms: $${ans}$`],
-    { form: 'simplified' },
+    { form: 'simplified', mistakes: [{ latex: linear(a - c, a * b + c * d), tag: 'sign_distribution' }] },
   )
 })
 
@@ -611,7 +637,10 @@ const factTri = source('fact-trinomial', (tier, rng) => {
           `Numbers that multiply to ${r * s} and add to ${r + s}: ${r} and ${s}.`,
           `$${ans}$`,
         ]
-  return mathQ(id, tier, `Factor completely: $${expr}$`, ans, steps, { form: 'factored' })
+  return mathQ(id, tier, `Factor completely: $${expr}$`, ans, steps, {
+    form: 'factored',
+    mistakes: [{ latex: `${k === 1 ? '' : k}${binom(-r)}${binom(-s)}`, tag: 'factor_signs' }],
+  })
 })
 
 // ---------------------------------------------------------------- Solving equations
@@ -637,11 +666,15 @@ const eqOne = source('eq-one-step', (tier, rng) => {
   const x = nonZero(rng, -12, 12)
   if (tier === 'basic') {
     const a = rng.int(1, 15)
-    return mathQ(id, tier, `Solve for $x$: $x+${a}=${x + a}$`, `x=${x}`, [`Subtract ${a} from both sides: $x=${x + a}-${a}$`, `$x=${x}$`])
+    return mathQ(id, tier, `Solve for $x$: $x+${a}=${x + a}$`, `x=${x}`, [`Subtract ${a} from both sides: $x=${x + a}-${a}$`, `$x=${x}$`], {
+      mistakes: [{ latex: `x=${x + 2 * a}`, tag: 'inverse_operation' }],
+    })
   }
   if (tier === 'standard') {
     const a = nonZero(rng, -9, 9)
-    return mathQ(id, tier, `Solve for $x$: $${coef(a, 'x')}=${a * x}$`, `x=${x}`, [`Divide both sides by ${p(a)}: $x=\\frac{${a * x}}{${a}}$`, `$x=${x}$`])
+    return mathQ(id, tier, `Solve for $x$: $${coef(a, 'x')}=${a * x}$`, `x=${x}`, [`Divide both sides by ${p(a)}: $x=\\frac{${a * x}}{${a}}$`, `$x=${x}$`], {
+      mistakes: [{ latex: `x=${a * x * a}`, tag: 'inverse_operation' }],
+    })
   }
   const a = rng.int(2, 9)
   return mathQ(id, tier, `Solve for $x$: $\\frac{x}{${a}}=${x}$`, `x=${a * x}`, [`Multiply both sides by ${a}: $x=${x}\\times${a}$`, `$x=${a * x}$`])
@@ -670,12 +703,21 @@ const eqTwo = source('eq-two-step', (tier, rng) => {
     const a = tier === 'basic' ? rng.int(2, 9) : nonZero(rng, -9, 9)
     const b = tier === 'basic' ? rng.int(1, 15) : nonZero(rng, -15, 15)
     const c = a * x + b
+    const wordy = tier === 'standard' && a > 0 && b > 0 && x > 0 && rng.next() < WORDY
+    const mistakes = (c + b) % a === 0 ? [{ latex: `x=${(c + b) / a}`, tag: 'inverse_operation' as const }] : []
     return mathQ(
       id,
       tier,
-      `Solve for $x$: $${linear(a, b)}=${c}$`,
+      wordy
+        ? `A phone plan costs ${b} dollars a month plus ${a} dollars per GB of data. One bill was ${c} dollars. How many GB ($x$) were used?`
+        : `Solve for $x$: $${linear(a, b)}=${c}$`,
       `x=${x}`,
-      [`${b > 0 ? 'Subtract' : 'Add'} ${Math.abs(b)} on both sides: $${coef(a, 'x')}=${c - b}$`, `Divide by ${p(a)}: $x=${x}$`],
+      [
+        ...(wordy ? [`Write the equation: $${linear(a, b)}=${c}$`] : []),
+        `${b > 0 ? 'Subtract' : 'Add'} ${Math.abs(b)} on both sides: $${coef(a, 'x')}=${c - b}$`,
+        `Divide by ${p(a)}: $x=${x}$`,
+      ],
+      { mistakes },
     )
   }
   if (rng.next() < 0.5) {
@@ -713,13 +755,13 @@ const VOCAB: ChoiceItem[] = [
   { prompt: 'What does $\\ne$ mean?', correct: 'is not equal to', wrong: ['is about equal to', 'is less than', 'is greater than or equal to'], explain: ['$\\ne$ means "is not equal to".'] },
 ]
 
-const PHRASES: { phrase: (v: string, a: number) => string; tex: (v: string, a: number) => string; tier: Tier }[] = [
+const PHRASES: { phrase: (v: string, a: number) => string; tex: (v: string, a: number) => string; tier: Tier; mistake?: (v: string, a: number) => string }[] = [
   { phrase: (v, a) => `${a} more than a number ${v}`, tex: (v, a) => `${v}+${a}`, tier: 'standard' },
-  { phrase: (v, a) => `${a} less than a number ${v}`, tex: (v, a) => `${v}-${a}`, tier: 'standard' },
+  { phrase: (v, a) => `${a} less than a number ${v}`, tex: (v, a) => `${v}-${a}`, tier: 'standard', mistake: (v, a) => `${a}-${v}` },
   { phrase: (v, a) => `the product of ${a} and a number ${v}`, tex: (v, a) => `${a}${v}`, tier: 'standard' },
   { phrase: (v, a) => `a number ${v} divided by ${a}`, tex: (v, a) => `\\frac{${v}}{${a}}`, tier: 'standard' },
   { phrase: (v, a) => `twice the difference of a number ${v} and ${a}`, tex: (v, a) => `2(${v}-${a})`, tier: 'advanced' },
-  { phrase: (v, a) => `${a} less than three times a number ${v}`, tex: (v, a) => `3${v}-${a}`, tier: 'advanced' },
+  { phrase: (v, a) => `${a} less than three times a number ${v}`, tex: (v, a) => `3${v}-${a}`, tier: 'advanced', mistake: (v, a) => `${a}-3${v}` },
   { phrase: (v, a) => `the sum of a number ${v} and ${a}, divided by 2`, tex: (v, a) => `\\frac{${v}+${a}}{2}`, tier: 'advanced' },
 ]
 
@@ -749,6 +791,7 @@ const words = source('words-notation', (tier, rng) => {
   const ans = ph.tex(v, a)
   return mathQ(id, tier, `Write as an expression: "${ph.phrase(v, a)}"`, ans, [`"${ph.phrase(v, a)}" → $${ans}$`], {
     hint: `Use the variable ${v}.`,
+    mistakes: ph.mistake ? [{ latex: ph.mistake(v, a), tag: 'order_less_than' }] : [],
   })
 })
 

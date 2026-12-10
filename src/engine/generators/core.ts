@@ -78,8 +78,9 @@ export function mathQ(
   prompt: string,
   answerLatex: string,
   solution: string[],
-  opts: { form?: MathForm; hint?: string; format?: AnswerFormat } = {},
+  opts: { form?: MathForm; hint?: string; format?: AnswerFormat; mistakes?: Question['mistakes'] } = {},
 ): Question {
+  const mistakes = opts.mistakes?.filter((m, i, all) => m.latex !== answerLatex && all.findIndex((x) => x.latex === m.latex) === i)
   return {
     id: qid(skillId, tier),
     skillId,
@@ -90,6 +91,7 @@ export function mathQ(
     answer: { kind: 'math', latex: answerLatex, form: opts.form ?? 'any' },
     solution,
     hint: opts.hint,
+    ...(mistakes?.length ? { mistakes } : {}),
   }
 }
 
@@ -101,9 +103,10 @@ export interface ChoiceItem {
 }
 
 /** Multiple-choice question with shuffled options. */
-export function choiceQ(skillId: string, tier: Tier, item: ChoiceItem, rng: Rng): Question {
+export function choiceQ(skillId: string, tier: Tier, item: ChoiceItem, rng: Rng, itemKind?: 'explain'): Question {
   const choices = rng.shuffle([item.correct, ...item.wrong])
   return {
+    ...(itemKind ? { itemKind } : {}),
     id: qid(skillId, tier),
     skillId,
     subject: 'math',

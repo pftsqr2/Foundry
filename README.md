@@ -40,6 +40,14 @@ Sample CSVs are in `public/samples/` (also linked from the import screens).
 7. **Rankings:** switch Individual / Class / School / Global and the subject filter. Only top 5 + your own row; nicknames only.
 8. **Challenges:** Avery has a Beat-the-Score challenge waiting from a classmate. Start a Live duel (simulated opponent) or send a Beat-the-Score; switch to that classmate in the bar to answer it.
 9. **My profile:** change nickname, request a custom one (needs teacher approval), opt out of rankings/challenges.
+10. **Round 2 (engagement):** click **Reset demo data** first.
+    - Open *Multi-step equations*: see the 15-second concept cut and pick a session length (3 / 5 / 10 questions).
+    - In a question, tap **💡 Need a hint?** up to 3 times. XP is unchanged; a no-hint correct answer shows "+5 solo bonus".
+    - Miss twice in a row: a **Quick warm-up** offer appears (2 easy items, +5 XP each).
+    - **Bug Bank** tab: misses grouped by misconception, with **Review my 5 weak problems**.
+    - Dashboard: weekly goal dots (3 days a week) and the Bug Bank card.
+    - Falling Blocks: slow start, 🛡 first-mistake shield, ⏸ Pause.
+    - At Proficient and above, sets include an "Explain it simply" item. Afterwards you can send your own explanation, which appears for Ms. Rivera under **Teacher → Explanations**.
 
 ### Teacher
 1. **Claim flow:** sign in as *Anika Patel (not claimed yet)*, click Continue (email is pre-filled), confirm a display name, claim the Pre-Algebra section.
